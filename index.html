@@ -409,7 +409,7 @@
 
 </div>
 
-<div id="loginScreen" class="active"><div id="loginBox"></div></div>
+<div id="loginScreen" class="active"><div id="loginBox"></div><div style="position:fixed; bottom:8px; left:0; right:0; text-align:center; font-size:0.75rem; color:#94a3b8;">Versión 2.5</div></div>
 <div id="printArea"></div>
 
 <div id="modalConfirm" class="modal-overlay">
@@ -1006,7 +1006,7 @@
 
     // --- LICENCIAS (código firmado; el generador y la clave privada son solo del administrador) ---
     // Pega aquí la clave PÚBLICA creada con GeneradorLicencias.html. Mientras sea null, las licencias no bloquean a nadie.
-    const LICENCIA_CLAVE_PUBLICA = null;
+    const LICENCIA_CLAVE_PUBLICA = {"kty":"EC","crv":"P-256","x":"f6DiLGLBzTVyy93B_b4ykugYapVKWK6fiQmKPlKim14","y":"9N9lCNSKHnjK6SF0iqlAzHMq6gms0YELTU0qUlYkrAY"};
     let _clavePub = null;
     const bytesDeB64u = t => { t = t.replace(/-/g, "+").replace(/_/g, "/"); while (t.length % 4) t += "="; return Uint8Array.from(atob(t), c => c.charCodeAt(0)); };
     const fechaISO = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };

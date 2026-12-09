@@ -1,6 +1,6 @@
 // Service worker: guarda la herramienta en el dispositivo para que abra sin conexión.
 // Al publicar una versión nueva, cambia VERSION para que los dispositivos se actualicen.
-const VERSION = "ventas-v2_4-1";
+const VERSION = "ventas-v2_5-1";
 const ARCHIVOS = ["./", "./index.html", "./manifest.webmanifest", "./icono-192.png", "./icono-512.png"];
 
 self.addEventListener("install", e => {
