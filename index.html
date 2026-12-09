@@ -1,0 +1,1510 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+<title>Sistema de Ventas</title>
+<meta name="theme-color" content="#0f4c81">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<style>
+    :root{
+        --color-bg:#f1f5f9;
+        --color-surface:#ffffff;
+        --color-primary:#0f4c81;
+        --color-primary-dark:#0b3a63;
+        --color-accent:#0d9488;
+        --color-success:#16a34a;
+        --color-danger:#dc2626;
+        --color-secondary:#475569;
+        --color-text:#0f172a;
+        --color-text-muted:#64748b;
+        --color-border:#e2e8f0;
+        --radius:0.9rem;
+    }
+    html{font-size:18px;}
+    *{box-sizing:border-box; font-family:'Segoe UI', system-ui, Roboto, sans-serif;}
+    body{background:var(--color-bg); margin:0; padding:20px; color:var(--color-text);}
+    .container{max-width:1400px; margin:0 auto;}
+    h1,h2,h3{margin-top:0.4rem; margin-bottom:0.75rem; color:var(--color-text);}
+    h2{font-size:1.25rem;}
+    h3{font-size:1.05rem;}
+    .card{background:var(--color-surface); border-radius:var(--radius); box-shadow:0 4px 14px rgba(15,23,42,0.06); padding:1.4rem; margin-bottom:1.5rem; border:1px solid var(--color-border);}
+    .card.danger-zone{border:1.5px solid #fecaca; background:#fff5f5;}
+    .flex-row{display:flex; flex-wrap:wrap; gap:1rem; align-items:center; justify-content:space-between;}
+    .grid-buttons{display:flex; flex-wrap:wrap; gap:0.75rem; margin:1rem 0;}
+    .grid-buttons button{width:auto; flex:1 1 220px;}
+    button{border:none; cursor:pointer; transition:0.15s; font-weight:700; border-radius:0.8rem; padding:0.9rem 1.2rem; font-size:1rem; display:inline-flex; align-items:center; justify-content:center; gap:0.55rem; width:100%; box-shadow:0 3px 8px rgba(0,0,0,0.08);}
+    button:hover{transform:translateY(-1px); filter:brightness(1.04);}
+    button.primary{background:var(--color-primary); color:white;}
+    button.secondary{background:var(--color-secondary); color:white;}
+    button.danger{background:var(--color-danger); color:white;}
+    button.success{background:var(--color-success); color:white;}
+    button.accent{background:var(--color-accent); color:white;}
+    button.small-btn{width:auto; padding:0.45rem 0.65rem; border-radius:0.6rem; font-size:0.85rem; box-shadow:none;}
+    input, select, textarea{padding:0.6rem 0.7rem; border-radius:0.6rem; border:1.5px solid var(--color-border); font-size:0.95rem; width:100%; background:white; color:var(--color-text);}
+    input:focus, select:focus, textarea:focus{outline:none; border-color:var(--color-primary);}
+    label{font-weight:700; display:block; margin-bottom:0.3rem; font-size:0.9rem; color:var(--color-text-muted);}
+    table{width:100%; border-collapse:collapse; overflow-x:auto; display:block;}
+    th, td{border:1px solid var(--color-border); padding:0.6rem 0.55rem; text-align:left; font-size:0.85rem;}
+    #listaProductos td:last-child{white-space:nowrap;}
+    th{background:#f8fafc; font-weight:800; color:var(--color-text-muted); text-transform:uppercase; font-size:0.72rem; letter-spacing:0.03em;}
+    tbody tr:hover{background:#f8fafc;}
+
+    /* Topbar */
+    .topbar{display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; background:linear-gradient(135deg, var(--color-primary), var(--color-accent)); color:white; padding:1.1rem 1.5rem; border-radius:var(--radius); margin-bottom:1.25rem; box-shadow:0 8px 20px rgba(15,76,129,0.25);}
+    .brand{font-size:1.35rem; font-weight:800; display:flex; align-items:center; gap:0.6rem;}
+    .date-badge{background:rgba(255,255,255,0.18); padding:0.45rem 1rem; border-radius:2rem; font-size:0.85rem; font-weight:600; text-transform:capitalize;}
+
+    /* Tabs horizontales - ancho uniforme */
+    .tabs{display:flex; flex-wrap:wrap; gap:0.4rem; background:var(--color-surface); padding:0.5rem; border-radius:var(--radius); box-shadow:0 2px 8px rgba(0,0,0,0.05); margin-bottom:1.5rem; border:1px solid var(--color-border);}
+    .tab-btn{flex:1 1 0; min-width:150px; background:transparent; color:var(--color-text-muted); border:none; border-radius:0.7rem; padding:0.85rem 0.6rem; font-weight:700; font-size:0.92rem; cursor:pointer; box-shadow:none; width:auto; text-align:center;}
+    .tab-btn:hover{background:#f1f5f9; color:var(--color-text); transform:none; filter:none;}
+    .tab-btn.active{background:var(--color-primary); color:#fff; box-shadow:0 4px 10px rgba(15,76,129,0.3);}
+    .tab-pane{display:none;}
+    .tab-pane.active{display:block;}
+
+    /* Dashboard */
+    .info-panel{display:flex; gap:1.25rem; flex-wrap:wrap; margin-bottom:1rem;}
+    .info-card{background:#f8fafc; border:1px solid var(--color-border); border-radius:1rem; padding:1.1rem 1.4rem; min-width:220px; flex:1 1 220px; font-weight:700;}
+    .info-card .info-label{font-size:0.85rem; color:var(--color-text-muted); font-weight:700;}
+    .info-card span{font-size:2rem; font-weight:900; display:block; color:var(--color-text); margin-top:0.35rem;}
+    .info-card.highlight{background:linear-gradient(135deg,var(--color-accent),var(--color-primary)); border:none;}
+    .info-card.highlight .info-label{color:rgba(255,255,255,0.85);}
+    .info-card.highlight span{color:white;}
+
+    .small-text{font-size:0.85rem; color:var(--color-text-muted); font-weight:600;}
+
+    /* Venta */
+    .venta-total-row{display:flex; justify-content:space-between; align-items:center; background:#f8fafc; border:2px dashed var(--color-border); border-radius:0.9rem; padding:1rem 1.3rem; margin-top:1rem;}
+    .total-label{font-weight:800; color:var(--color-text-muted);}
+    .total-value{font-size:1.7rem; font-weight:900; color:var(--color-primary);}
+
+    /* Modal */
+    .modal-overlay{position:fixed; inset:0; background:rgba(15,23,42,0.55); display:none; align-items:center; justify-content:center; padding:20px; z-index:9999;}
+    .modal-overlay.active{display:flex;}
+    .modal-box{background:white; border-radius:var(--radius); max-width:650px; width:100%; padding:1.5rem; box-shadow:0 10px 30px rgba(0,0,0,0.25);}
+    .modal-header{display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;}
+    .modal-title{font-size:1.2rem; font-weight:900; color:var(--color-text);}
+    .modal-body{font-size:0.95rem; color:#334155; margin-bottom:1.25rem;}
+    .modal-actions{display:flex; gap:0.75rem; justify-content:flex-end;}
+    .modal-actions button{width:auto;}
+
+    .pagination{display:flex; gap:0.6rem; align-items:center; margin-top:1rem;}
+    .pagination button{width:auto;}
+
+    #loginScreen{position:fixed; inset:0; z-index:10000; background:var(--color-bg); display:none; align-items:center; justify-content:center; padding:16px; overflow:auto;}
+    #loginScreen.active{display:flex;}
+    #loginBox{max-width:440px; width:100%;}
+    .campo{margin-bottom:0.8rem;}
+    .print-head{margin-bottom:0.5rem;} .print-head div:first-child{font-size:1.3rem; font-weight:800;}
+    .anulada td{color:#94a3b8; text-decoration:line-through;}
+    .nota-anul{display:inline-block; text-decoration:none; color:#b91c1c; font-weight:700; font-size:0.85em;}
+    /* Print */
+    #printArea{display:none;}
+    .print-meta{color:#64748b; font-size:0.85rem; margin-top:-8px; margin-bottom:0.75rem;}
+    .print-total{font-weight:800; margin-bottom:0.75rem;}
+    @media print{
+        body *{visibility:hidden;}
+        #printArea, #printArea *{visibility:visible;}
+        #printArea{position:absolute; left:0; top:0; width:100%; display:block; padding:10px;}
+        #printArea table{page-break-inside:auto;}
+        #printArea tr{page-break-inside:avoid; page-break-after:auto;}
+        #printArea h2{page-break-before:always;}
+        #printArea h2:first-child, .print-head + h2{page-break-before:auto !important;}
+    }
+
+    @media (max-width:1024px){
+        html{font-size:17px;}
+        .tab-btn{min-width:130px;}
+    }
+    @media (max-width:768px){
+        body{padding:10px;}
+        th, td{font-size:0.75rem; padding:0.4rem;}
+        .total-value{font-size:1.4rem;}
+    }
+    /* Teléfono: menú inferior y tablas compactas */
+    @media screen and (max-width:640px){
+        html{font-size:16px;}
+        body{padding:8px 8px 90px;}
+        .card{padding:1rem;}
+        .topbar{padding:0.8rem 1rem;} .brand{font-size:1.1rem;}
+        .tabs{position:fixed; left:0; right:0; bottom:0; z-index:50; margin:0; border-radius:0; border-width:1px 0 0; flex-wrap:nowrap; overflow-x:auto; gap:0.2rem; padding:0.35rem 0.35rem calc(0.35rem + env(safe-area-inset-bottom)); box-shadow:0 -4px 14px rgba(0,0,0,0.12);}
+        .tab-btn{flex:0 0 auto; min-width:92px; font-size:0.74rem; padding:0.5rem 0.4rem; line-height:1.2; white-space:normal;}
+        .flex-row > div{flex:1 1 100% !important;}
+        .info-card{flex:1 1 100%; min-width:0; padding:0.9rem 1.1rem;} .info-card span{font-size:1.6rem;}
+        input, select, textarea{font-size:16px; padding:0.75rem;}
+        .grid-buttons button{flex:1 1 100%;}
+        .grid-buttons[style*="grid"]{grid-template-columns:1fr !important;} #eliminarTodosProductos{grid-column:auto !important;}
+        .modal-actions{flex-direction:column-reverse;} .modal-actions button{width:100%;}
+        .pagination{flex-wrap:wrap;}
+        .venta-total-row{padding:0.8rem 1rem;}
+        th, td{font-size:0.72rem; padding:0.3rem 0.35rem; line-height:1.25;}
+        th{white-space:nowrap;}
+        td button.small-btn{padding:0.35rem 0.5rem;}
+        #cajaConteoBody td{padding:0.2rem 0.35rem; font-size:0.85rem;}
+        #cajaConteoBody td input{width:76px !important; padding:0.35rem 0.4rem;}
+    }
+</style>
+</head>
+<body>
+<div class="container">
+
+    <div class="topbar">
+        <div class="brand">🧾 Sistema de Ventas</div>
+        <div class="date-badge" id="fechaHoy"></div>
+        <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;"><div class="date-badge" id="userBadge" style="text-transform:none;"></div><button type="button" class="small-btn secondary" onclick="salir()">Salir</button></div>
+    </div>
+
+    <div id="avisoLicencia" style="display:none; background:#fef3c7; border:1px solid #fcd34d; color:#92400e; font-weight:700; padding:0.7rem 1rem; border-radius:0.8rem; margin-bottom:1rem;"></div>
+
+    <nav class="tabs">
+        <button class="tab-btn active" data-tab="dashboard">📊 Panel Principal</button>
+        <button class="tab-btn" data-tab="venta">💰 Ventas</button>
+        <button class="tab-btn" data-tab="caja">🧮 Caja</button>
+        <button class="tab-btn" data-tab="movimiento">🔄 Movimientos</button>
+        <button class="tab-btn" data-tab="listados">📋 Resúmenes</button>
+        <button class="tab-btn" data-tab="productos">📦 Inventario</button>
+        <button class="tab-btn" data-tab="import_export">📁 Importar/Exportar</button>
+        <button class="tab-btn" data-tab="licencia">🔑 Licencia</button>
+        <button class="tab-btn" data-tab="usuarios">👥 Usuarios</button>
+    </nav>
+
+    <!-- DASHBOARD -->
+    <div id="dashboard" class="tab-pane active">
+        <div class="card">
+            <h2>Resumen del negocio</h2>
+            <div class="info-panel">
+                <div class="info-card"><div class="info-label">🛒 Ventas realizadas</div><span id="totalVentas">0</span></div>
+                <div class="info-card"><div class="info-label">🔄 Movimientos</div><span id="totalMovimientos">0</span></div>
+                <div class="info-card"><div class="info-label">💵 Importe en ventas</div><span id="totalImporteVentas">$0.00</span></div>
+                <div class="info-card highlight"><div class="info-label">🧮 Efectivo en caja</div><span id="efectivoCaja">$0.00</span></div>
+            </div>
+            <p id="avisoAnuladas" class="small-text"></p>
+            <p id="avisoCambioSinFondos" class="small-text" style="color:#dc2626; font-weight:800;"></p>
+            <div class="grid-buttons"><button id="btnInicioDia" class="success">🌅 Iniciar nuevo día</button></div>
+        </div>
+    </div>
+
+    <!-- VENTAS -->
+    <div id="venta" class="tab-pane">
+        <div class="card">
+            <h2>Nueva venta</h2>
+            <div style="margin-bottom:1rem;"><label>Cliente (opcional)</label><input type="text" id="ventaCliente" placeholder="Nombre o referencia del cliente"></div>
+
+            <div class="flex-row" style="align-items:flex-end;">
+                <div style="flex:2">
+                    <label>Producto</label>
+                    <input type="text" id="ventaProductoInput" list="ventaProductoDatalist" placeholder="Escribe para buscar un producto..." autocomplete="off">
+                    <datalist id="ventaProductoDatalist"></datalist>
+                </div>
+                <div style="flex:1"><label>Cantidad</label><input type="number" id="ventaCantidadInput" step="any" min="0" value="0"></div>
+                <div style="flex:1"><button type="button" id="btnAgregarCarrito" class="primary">➕ Agregar</button></div>
+            </div>
+
+            <table style="margin-top:1.2rem;">
+                <thead><tr><th>Producto</th><th>Cant.</th><th>Precio</th><th>Subtotal</th><th></th></tr></thead>
+                <tbody id="carritoVentaBody"></tbody>
+            </table>
+
+            <div class="venta-total-row">
+                <div class="total-label">Total a pagar</div>
+                <div class="total-value" id="carritoTotal">$0.00</div>
+            </div>
+
+            <div class="flex-row" style="margin-top:1.2rem; align-items:flex-end;">
+                <div style="flex:1"><label>Dinero recibido*</label><input type="number" id="ventaDineroRecibido" step="any" min="0" placeholder="0.00"></div>
+                <div style="flex:0.6"><button type="button" id="btnPagoExacto" class="secondary">🎯 Pago exacto</button></div>
+                <div style="flex:1"><label>Cambio a entregar</label><input type="text" id="ventaCambio" disabled></div>
+            </div>
+
+            <div id="pagoRapido" style="margin-top:0.8rem; display:flex; flex-wrap:wrap; gap:0.4rem; align-items:center;"></div>
+            <div id="avisoCambio" class="small-text" style="margin-top:0.7rem; line-height:1.6;"></div>
+
+            <div class="grid-buttons" style="margin-top:1.2rem;">
+                <button id="btnCobrarVenta" class="success">✅ Cobrar y registrar venta</button>
+                <button id="btnCancelarVenta" class="secondary">✖️ Cancelar / Vaciar</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>🕓 Operaciones recientes (hoy)</h3>
+            <p class="small-text">Puedes anular una venta registrada por error mientras no se haya iniciado un nuevo día. Queda en el historial marcada como anulada, con quién la anuló y el motivo; no suma en totales, stock ni caja.</p>
+            <table><thead><tr><th>Hora</th><th>Cliente</th><th>Productos</th><th>Importe</th><th>Usuario</th><th></th></tr></thead><tbody id="ventaRecientesBody"></tbody></table>
+        </div>
+    </div>
+
+    <!-- CAJA -->
+    <div id="caja" class="tab-pane">
+        <div class="card">
+            <h2>Conteo de efectivo<br> (arqueo de caja)</h2>
+            <p class="small-text">Cuenta los billetes y monedas disponibles. El conteo queda guardado aunque recargues la página.</p>
+            <table>
+                <thead><tr><th>Denominación</th><th>Cantidad</th><th>Subtotal</th><th></th></tr></thead>
+                <tbody id="cajaConteoBody"></tbody>
+            </table>
+            <div class="flex-row" style="margin-top:0.9rem; align-items:flex-end;">
+                <div style="flex:1"><label>Agregar denominación</label><input type="number" id="nuevaDenominacion" step="any" min="0.01" placeholder="Ej: 200"></div>
+                <div style="flex:0.6"><button type="button" id="btnAgregarDenominacion" class="secondary">➕ Agregar</button></div>
+            </div>
+            <div class="venta-total-row" style="margin-top:1.2rem;">
+                <div class="total-label">Total contado</div>
+                <div class="total-value" id="cajaTotalContado">$0.00</div>
+            </div>
+            <div class="grid-buttons" style="margin-top:1rem;">
+                <button id="btnUsarComoDineroRecibido" class="primary">➡️ Usar como dinero recibido en la venta</button>
+                <button id="btnGuardarEfectivoInicial" class="accent">💾 Guardar como efectivo inicial del día</button>
+                <button id="btnLimpiarCaja" class="danger">🗑️ Reiniciar conteo</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MOVIMIENTOS -->
+    <div id="movimiento" class="tab-pane">
+        <div class="card">
+            <h2>Movimiento de producto (entrada/salida)</h2>
+            <form id="movimientoForm">
+                <div class="flex-row" style="align-items:flex-end;">
+                    <div style="flex:2">
+                        <label>Producto*</label>
+                        <input type="text" id="movProductoInput" list="movProductoDatalist" placeholder="Escribe para buscar..." autocomplete="off" required>
+                        <datalist id="movProductoDatalist"></datalist>
+                    </div>
+                    <div style="flex:1"><label>Tipo</label><select id="movTipo"><option value="entrada">Entrada</option><option value="salida">Salida</option></select></div>
+                    <div style="flex:1"><label>Cantidad*</label><input type="number" id="movCantidad" step="any" required></div>
+                    <div style="flex:0.7"><button type="submit" class="primary">🔄 Registrar</button></div>
+                </div>
+                <div style="margin-top:0.8rem;"><label>Observ.</label><input type="text" id="movObservaciones"></div>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>Movimiento de dinero</h2>
+            <p class="small-text">Para entradas o salidas de efectivo que no son ventas de productos (pagos a proveedores, retiros, aportes de caja, etc). Se refleja en el efectivo en caja y en Resúmenes.</p>
+            <form id="movimientoDineroForm">
+                <div class="flex-row" style="align-items:flex-end;">
+                    <div style="flex:1"><label>Tipo</label><select id="movDineroTipo"><option value="salida">Salida</option><option value="entrada">Entrada</option></select></div>
+                    <div style="flex:1"><label>Cantidad*</label><input type="number" id="movDineroCantidad" step="any" min="0.01" required></div>
+                    <div style="flex:2"><label>Concepto*</label><input type="text" id="movDineroConcepto" placeholder="Ej: Pago a proveedor" required></div>
+                    <div style="flex:0.7"><button type="submit" class="accent">💵 Registrar</button></div>
+                </div>
+            </form>
+        </div>
+
+        <div class="card">
+            <h3>🕓 Operaciones recientes (hoy)</h3>
+            <p class="small-text">Puedes anular un movimiento registrado por error mientras no se haya iniciado un nuevo día. Queda en el historial marcada como anulada, con quién la anuló y el motivo; no suma en totales, stock ni caja.</p>
+            <table><thead><tr><th>Hora</th><th>Categoría</th><th>Detalle</th><th>Tipo</th><th>Cantidad</th><th>Usuario</th><th></th></tr></thead><tbody id="movRecientesBody"></tbody></table>
+        </div>
+    </div>
+
+    <!-- RESUMENES -->
+    <div id="listados" class="tab-pane">
+        <div class="flex-row" style="margin-bottom:0.5rem;">
+            <h2 style="margin:0;">Resúmenes de operaciones</h2>
+            <button id="btnImprimirTodo" class="secondary" style="width:auto;">🖨️ Imprimir todo</button>
+        </div>
+
+        <div class="card">
+            <div class="flex-row"><h3>💰 Ventas</h3><button class="small-btn secondary" onclick="imprimirSeccion('ventas')">🖨️</button></div>
+            <table><thead><tr><th>Fecha</th><th>Hora</th><th>Cliente</th><th>Productos</th><th>Importe</th><th>Recibido</th><th>Cambio</th><th>Usuario</th></tr></thead><tbody id="ventasList"></tbody></table>
+            <div class="pagination" id="pagVentas"></div>
+        </div>
+
+        <div class="card">
+            <div class="flex-row"><h3>🔄 Movimientos</h3><button class="small-btn secondary" onclick="imprimirSeccion('movimientos')">🖨️</button></div>
+            <table><thead><tr><th>Fecha</th><th>Hora</th><th>Categoría</th><th>Detalle</th><th>Tipo</th><th>Cantidad</th><th>Observ.</th><th>Usuario</th></tr></thead><tbody id="movimientosList"></tbody></table>
+            <div class="pagination" id="pagMovs"></div>
+        </div>
+
+        <div class="card">
+            <div class="flex-row"><h3>📦 IPV (Inventario y <br>Productos Vendidos)</h3><button class="small-btn secondary" onclick="imprimirSeccion('ipv')">🖨️</button></div>
+            <table><thead><tr><th>Producto</th><th>Unid</th><th>Ini</th><th>Mov(Neto)</th><th>Ven(Tot)</th><th>Importe</th><th>Actual</th></tr></thead><tbody id="resumenProductosList"></tbody></table>
+        </div>
+
+        <button id="btnEliminarRegistros" class="danger">🗑️ Eliminar historial de ventas y movimientos</button>
+    </div>
+
+    <!-- INVENTARIO -->
+    <div id="productos" class="tab-pane">
+        <div class="card">
+            <div class="flex-row"><h2 style="margin:0;">Inventario de productos</h2><button class="small-btn secondary" onclick="imprimirInventario()">🖨️</button></div>
+            <br>
+            <form id="productoForm">
+                <div class="flex-row" style="align-items:flex-end;">
+                    <div style="flex:2"><label>Producto*</label><input type="text" id="prodNombre" required></div>
+                    <div style="flex:1"><label>Unidad*</label><input type="text" id="prodUnidad" required></div>
+                    <div style="flex:1"><label>Inicial*</label><input type="number" id="prodInicial" step="any" required></div>
+                    <div style="flex:1"><label>Precio*</label><input type="number" id="prodPrecio" step="any" required></div>
+                    <div style="flex:1"><button type="submit" class="primary">➕ Guardar</button></div>
+                </div>
+                <input type="hidden" id="editProductoId" value="">
+            </form>
+            <div class="grid-buttons" style="display:grid; grid-template-columns:1fr 1fr; gap:0.8rem;">
+                <button id="exportarProductosCSV" class="secondary">📤 Exportar CSV</button>
+                <button id="importarProductosBtn" class="secondary">📥 Importar CSV</button>
+                <button id="eliminarTodosProductos" class="danger" style="grid-column:span 2;">🗑️ Eliminar todos los productos (mantiene historial)</button>
+                <input type="file" id="importProductosFile" accept=".csv" style="display:none">
+            </div>
+            <table>
+                <thead><tr><th>Producto</th><th>Unidad</th><th>Inicial</th><th>Precio</th><th>Actual</th><th>Acciones</th></tr></thead>
+                <tbody id="listaProductos"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- LICENCIA -->
+    <div id="licencia" class="tab-pane">
+        <div class="card"><h2>Licencia</h2><div id="licEstado"></div></div>
+        <div class="card"><h3>Activar un código de licencia</h3>
+            <p class="small-text">Pega el código que te entregó el administrador. Si ya hay una licencia, la nueva la reemplaza.</p>
+            <textarea id="licCodigo" rows="4" placeholder="LIC1...." style="font-family:monospace; font-size:0.8rem;"></textarea>
+            <div class="grid-buttons"><button type="button" class="primary" onclick="activarDesdeTab()">🔑 Activar licencia</button></div>
+        </div>
+    </div>
+
+    <!-- USUARIOS (solo administrador) -->
+    <div id="usuarios" class="tab-pane">
+        <div class="card"><h2>Negocios</h2>
+            <div class="flex-row" style="align-items:flex-end;"><div style="flex:2"><label>Nombre del negocio*</label><input type="text" id="nuevoNegocio"></div><div style="flex:1"><button type="button" class="primary" onclick="agregarNegocio()">➕ Crear negocio</button></div></div>
+        </div>
+        <div class="card"><h2>Nuevo usuario</h2>
+            <div class="flex-row" style="align-items:flex-end;">
+                <div style="flex:1.5"><label>Negocio*</label><select id="usNegocio"></select></div>
+                <div style="flex:1"><label>Rol*</label><select id="usRol"><option value="vendedor">Vendedor</option><option value="jefe">Jefe</option></select></div>
+                <div style="flex:1.5"><label>Nombre*</label><input type="text" id="usNombre"></div>
+                <div style="flex:1.5"><label>Correo*</label><input type="email" id="usCorreo"></div>
+                <div style="flex:1"><label>PIN inicial*</label><input type="password" id="usPin" inputmode="numeric" autocomplete="new-password"></div>
+                <div style="flex:1"><button type="button" class="success" onclick="agregarUsuario()">➕ Crear usuario</button></div>
+            </div>
+            <p class="small-text">Vendedor: Ventas, Caja, Movimientos e Inventario. Jefe: Panel Principal y Resúmenes. Ambos pueden importar/exportar.</p>
+        </div>
+        <div id="usuariosLista"></div>
+    </div>
+
+    <!-- IMPORTAR / EXPORTAR -->
+    <div id="import_export" class="tab-pane">
+        <div class="card">
+            <h2>Exportar / Importar backup completo</h2>
+            <p class="small-text">Genera un solo archivo CSV con Productos, Movimientos, Ventas, Movimientos de dinero, Caja y Configuración, divididos por secciones. Ideal para leer en Excel o restaurar el sistema.</p>
+            <div class="grid-buttons" style="margin-top:1.5rem;">
+                <button id="btnExportarBackupCompleto" class="secondary">📤 Exportar backup (CSV)</button>
+                <button id="btnImportarBackupCompleto" class="secondary">📥 Importar backup (CSV)</button>
+                <input type="file" id="importBackupCompletoFile" accept=".csv" style="display:none">
+            </div>
+            <p class="small-text"> Herramienta desarrollada por <a href="http://t.me/gigapepe2000">Ing.Giuseppe</a> correo: <a href="mailto:gigapepe2000@gmail.com">gigapepe2000@gmail.com</a></p>
+        </div>
+
+        <div class="card danger-zone">
+            <h2>⚠️ Zona de peligro</h2>
+            <p class="small-text">Esta acción borra absolutamente todo: productos, ventas, movimientos, caja y configuración. Úsala solo si quieres empezar desde cero. Se pedirá confirmación dos veces.</p>
+            <div class="grid-buttons" style="margin-top:1rem;">
+                <button id="btnReiniciarSistema" class="danger">💣 Reiniciar sistema completo</button>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<div id="loginScreen" class="active"><div id="loginBox"></div></div>
+<div id="printArea"></div>
+
+<div id="modalConfirm" class="modal-overlay">
+    <div class="modal-box">
+        <div class="modal-header"><div class="modal-title" id="modalTitle"></div></div>
+        <div class="modal-body" id="modalBody"></div>
+        <div class="modal-actions"><button id="modalCancel" class="secondary">❌ Cancelar</button><button id="modalOk" class="danger">✅ Confirmar</button></div>
+    </div>
+</div>
+
+<div id="modalPrompt" class="modal-overlay">
+    <div class="modal-box">
+        <div class="modal-header"><div class="modal-title" id="modalPromptTitle"></div></div>
+        <div class="modal-body" id="modalPromptBody"></div>
+        <div style="margin-bottom:1.25rem;"><input type="number" id="modalPromptInput" step="any" min="0"></div>
+        <div class="modal-actions"><button id="modalPromptCancel" class="secondary">❌ Omitir</button><button id="modalPromptOk" class="primary">✅ Guardar</button></div>
+    </div>
+</div>
+
+<script>
+    // --- DATABASE WRAPPER (IndexedDB, conexión única reutilizada) ---
+    const DB_NAME = "VentasMiNegocioDB2";
+    const DB_VERSION = 3;
+    let dbConnection = null;
+    let dbConnectionPromise = null;
+
+    function initDB() {
+        if (dbConnection) return Promise.resolve(dbConnection);
+        if (dbConnectionPromise) return dbConnectionPromise;
+        dbConnectionPromise = new Promise((resolve, reject) => {
+            const req = indexedDB.open(DB_NAME, DB_VERSION);
+            req.onupgradeneeded = (e) => {
+                const db = e.target.result;
+                if (!db.objectStoreNames.contains("productos")) db.createObjectStore("productos", { keyPath: "id" });
+                if (!db.objectStoreNames.contains("movimientos")) db.createObjectStore("movimientos", { keyPath: "id" });
+                if (!db.objectStoreNames.contains("ventas")) db.createObjectStore("ventas", { keyPath: "id" });
+                if (!db.objectStoreNames.contains("movDinero")) db.createObjectStore("movDinero", { keyPath: "id" });
+                if (!db.objectStoreNames.contains("caja")) db.createObjectStore("caja", { keyPath: "denominacion" });
+                if (!db.objectStoreNames.contains("config")) db.createObjectStore("config", { keyPath: "clave" });
+            };
+            req.onblocked = () => {
+                alert("Hay otra pestaña abierta con esta misma herramienta y no se puede actualizar la base de datos. Cierra las demás pestañas y recarga esta página.");
+            };
+            req.onsuccess = () => {
+                dbConnection = req.result;
+                dbConnection.onversionchange = () => {
+                    dbConnection.close();
+                    dbConnection = null;
+                    alert("La base de datos se actualizó desde otra pestaña. Esta página se recargará.");
+                    location.reload();
+                };
+                resolve(dbConnection);
+            };
+            req.onerror = () => { dbConnectionPromise = null; reject(req.error); };
+        });
+        return dbConnectionPromise;
+    }
+
+    async function getAll(storeName) {
+        const db = await initDB();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(storeName, "readonly");
+            const req = tx.objectStore(storeName).getAll();
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    async function saveAll(storeName, dataArray) {
+        const db = await initDB();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(storeName, "readwrite");
+            const store = tx.objectStore(storeName);
+            store.clear();
+            dataArray.forEach(item => store.put(item));
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+        });
+    }
+
+    async function getConfig(clave, defecto) {
+        const rows = await getAll("config");
+        const row = rows.find(r => r.clave === clave);
+        return row ? row.valor : defecto;
+    }
+    async function setConfig(clave, valor) {
+        let rows = await getAll("config");
+        const idx = rows.findIndex(r => r.clave === clave);
+        if (idx !== -1) rows[idx].valor = valor; else rows.push({ clave, valor });
+        await saveAll("config", rows);
+    }
+
+    // --- UTILS ---
+    const ITEMS_PER_PAGE = 50;
+    let pagMovsActual = 1;
+    let pagVentasActual = 1;
+    let carrito = [];
+    let productoLabelMap = {};
+
+    function escapeHtml(str) { return !str ? "" : String(str).replace(/[&<>]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;'})[m]); }
+    function getTimestamp() { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}`; }
+    const activos = arr => arr.filter(x => !x.anulado);
+    function celdaUsuario(o) { return escapeHtml(o.usuario || '') + (o.anulado ? `<br><span class="nota-anul">🚫 Anulada por ${escapeHtml(o.anuladoPor || '')}: ${escapeHtml(o.motivo || '')}</span>` : ''); }
+    function fmtMoney(n) { return "$" + (Number(n) || 0).toFixed(2); }
+    function fechaHoraTexto() { const d = new Date(); return d.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); }
+    function fechaHoraActual() {
+        const d = new Date(); const pad = n => String(n).padStart(2, '0');
+        return { fecha: `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`, hora: `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` };
+    }
+    function nombreArchivoTimestamp(prefix) { const d = new Date(); const pad = n => String(n).padStart(2, '0'); return `${prefix}_${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`; }
+
+    function parseCSVLine(line) {
+        const result = []; let current = "", inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (ch === '"') { if (inQuotes && line[i+1] === '"') { current += '"'; i++; } else { inQuotes = !inQuotes; } }
+            else if (ch === ',' && !inQuotes) { result.push(current); current = ""; }
+            else { current += ch; }
+        }
+        result.push(current); return result.map(v => v.replace(/^"|"$/g, '').trim());
+    }
+
+    function toCSV(data, keys) {
+        if (!data.length) return keys.join(",");
+        return [
+            keys.join(","),
+            ...data.map(row => keys.map(k => {
+                let val = row[k] === null || row[k] === undefined ? "" : String(row[k]);
+                val = val.replace(/"/g, '""');
+                if (val.search(/("|,|\n)/g) >= 0) val = `"${val}"`;
+                return val;
+            }).join(","))
+        ].join("\n");
+    }
+
+    function parseCSVData(csvText, keys) {
+        const lines = csvText.split(/\r?\n/).filter(l => l.trim() !== "");
+        if (lines.length <= 1) return [];
+        const result = [];
+        for (let i = 1; i < lines.length; i++) {
+            const vals = parseCSVLine(lines[i]);
+            let obj = {};
+            keys.forEach((k, idx) => { obj[k] = vals[idx] || ((k === 'observaciones' || k === 'cliente' || k === 'concepto') ? "" : null); });
+            ['inicial', 'precio', 'actual', 'cantidad', 'cantidadVendida', 'importe', 'valorAntes', 'valorDespues', 'dineroRecibido', 'cambio', 'denominacion', 'valor']
+                .forEach(f => { if (obj[f] !== undefined) obj[f] = parseFloat(obj[f]) || 0; });
+            result.push(obj);
+        }
+        return result;
+    }
+
+    function showConfirmModal(title, message, onOk) {
+        const modal = document.getElementById("modalConfirm");
+        document.getElementById("modalTitle").innerText = title;
+        document.getElementById("modalBody").innerText = message;
+        modal.classList.add("active");
+        const closeModal = () => { modal.classList.remove("active"); document.getElementById("modalOk").onclick = null; document.getElementById("modalCancel").onclick = null; };
+        document.getElementById("modalCancel").onclick = closeModal;
+        document.getElementById("modalOk").onclick = () => { closeModal(); onOk(); };
+    }
+
+    function showPromptModal(title, message, defaultVal, onOk) {
+        const modal = document.getElementById("modalPrompt");
+        document.getElementById("modalPromptTitle").innerText = title;
+        document.getElementById("modalPromptBody").innerText = message;
+        const input = document.getElementById("modalPromptInput");
+        input.value = defaultVal || 0;
+        modal.classList.add("active");
+        const closeModal = () => { modal.classList.remove("active"); document.getElementById("modalPromptOk").onclick = null; document.getElementById("modalPromptCancel").onclick = null; };
+        document.getElementById("modalPromptCancel").onclick = () => { closeModal(); };
+        document.getElementById("modalPromptOk").onclick = () => { const val = parseFloat(input.value) || 0; closeModal(); onOk(val); };
+    }
+
+    function paginate(arr, page) {
+        const start = (page - 1) * ITEMS_PER_PAGE;
+        const slice = arr.slice(start, start + ITEMS_PER_PAGE);
+        const totalP = Math.ceil(arr.length / ITEMS_PER_PAGE) || 1;
+        return { slice, totalP };
+    }
+
+    function paginationHTML(page, totalP, fnName) {
+        return `<button class="small-btn secondary" onclick="${fnName}(${page-1})" ${page===1?'disabled':''}>&lt;</button> <span>Pág ${page} de ${totalP}</span> <button class="small-btn secondary" onclick="${fnName}(${page+1})" ${page===totalP?'disabled':''}>&gt;</button>`;
+    }
+
+    // --- CORE LOGIC: PRODUCTOS ---
+    async function recalcularActuales() {
+        const prods = await getAll("productos");
+        const movs = activos(await getAll("movimientos"));
+        const vents = activos(await getAll("ventas"));
+        prods.forEach(p => {
+            let netoMov = 0;
+            movs.filter(m => m.productoId === p.id).forEach(m => netoMov += (m.tipo === "entrada" ? m.cantidad : -m.cantidad));
+            let totalVen = vents.filter(v => v.productoId === p.id).reduce((s, v) => s + v.cantidadVendida, 0);
+            p.actual = p.inicial + netoMov - totalVen;
+        });
+        await saveAll("productos", prods);
+    }
+
+    async function updateAllViews() {
+        await renderProductos(); await cargarSelectsProductos(); await renderListados(); await actualizarDashboard();
+        await renderResumenProductos(); await renderOperacionesRecientesVenta(); await renderOperacionesRecientesMov();
+        if (typeof actualizarAvisoCambio === "function") await actualizarAvisoCambio();
+    }
+
+    async function guardarProducto(prod) {
+        let prods = await getAll("productos");
+        if (!prod.id) { prod.id = Date.now().toString(); prod.actual = parseFloat(prod.inicial); prods.push(prod); }
+        else { const idx = prods.findIndex(p => p.id === prod.id); if (idx !== -1) prods[idx] = { ...prod, actual: prods[idx].actual }; }
+        await saveAll("productos", prods);
+        await updateAllViews();
+    }
+
+    async function registrarMovimiento(prodId, tipo, cant, obs) {
+        let prods = await getAll("productos");
+        const prod = prods.find(p => p.id === prodId);
+        if (!prod) throw new Error("Selecciona un producto válido de la lista");
+        let cantidad = parseFloat(cant);
+        if (isNaN(cantidad) || cantidad <= 0) throw new Error("Cantidad inválida");
+        let antes = prod.actual;
+        let despues = tipo === "entrada" ? antes + cantidad : antes - cantidad;
+        if (tipo === "salida" && antes < cantidad) throw new Error("Stock insuficiente");
+
+        prod.actual = despues;
+        await saveAll("productos", prods);
+
+        const { fecha, hora } = fechaHoraActual();
+        const mov = { id: Date.now().toString(), productoId: prod.id, productoNombre: prod.nombre, unidad: prod.unidad, precio: prod.precio, tipo, cantidad, valorAntes: antes, valorDespues: despues, observaciones: obs || "", fecha, hora, ...quien() };
+        let movs = await getAll("movimientos"); movs.push(mov);
+        await saveAll("movimientos", movs);
+        await updateAllViews();
+    }
+
+    async function getEfectivoEnCaja() {
+        const md = activos(await getAll("movDinero")); const vs = activos(await getAll("ventas"));
+        const imp = vs.reduce((a, v) => a + v.importe, 0);
+        const ent = md.filter(m => m.tipo === "entrada").reduce((a, m) => a + m.cantidad, 0);
+        const sal = md.filter(m => m.tipo === "salida").reduce((a, m) => a + m.cantidad, 0);
+        return Math.round(((await getConfig("efectivoInicial", 0)) + imp + ent - sal) * 100) / 100;
+    }
+
+    async function registrarMovimientoDinero(tipo, cant, concepto) {
+        let cantidad = parseFloat(cant);
+        if (isNaN(cantidad) || cantidad <= 0) throw new Error("Cantidad inválida");
+        if (!concepto || !concepto.trim()) throw new Error("Ingresa un concepto");
+        if (tipo === "salida") {
+            const disp = await getEfectivoEnCaja();
+            if (cantidad > disp + 0.005) throw new Error(`No puedes sacar ${fmtMoney(cantidad)}: en caja solo hay ${fmtMoney(Math.max(disp, 0))}.`);
+        }
+        const { fecha, hora } = fechaHoraActual();
+        const mov = { id: Date.now().toString(), tipo, cantidad, concepto: concepto.trim(), fecha, hora, ...quien() };
+        let movs = await getAll("movDinero"); movs.push(mov);
+        await saveAll("movDinero", movs);
+        await updateAllViews();
+    }
+
+    // --- BÚSQUEDA DE PRODUCTOS (datalist) ---
+    function etiquetaProducto(p) { return `${p.nombre} — ${p.unidad} (Stock: ${p.actual})`; }
+    function resolverProductoIdPorTexto(texto) { return productoLabelMap[texto] || null; }
+
+    async function cargarSelectsProductos() {
+        const prods = await getAll("productos");
+        productoLabelMap = {};
+        const dl1 = document.getElementById("ventaProductoDatalist");
+        const dl2 = document.getElementById("movProductoDatalist");
+        dl1.innerHTML = ""; dl2.innerHTML = "";
+        prods.forEach(p => {
+            const label = etiquetaProducto(p);
+            productoLabelMap[label] = p.id;
+            const opt1 = document.createElement("option"); opt1.value = label; dl1.appendChild(opt1);
+            const opt2 = document.createElement("option"); opt2.value = label; dl2.appendChild(opt2);
+        });
+    }
+
+    // --- CORE LOGIC: VENTAS (CARRITO MULTI-PRODUCTO) ---
+    async function agregarAlCarrito() {
+        const texto = document.getElementById("ventaProductoInput").value.trim();
+        const cantidad = parseFloat(document.getElementById("ventaCantidadInput").value);
+        const productoId = resolverProductoIdPorTexto(texto);
+        if (!productoId) { alert("Selecciona un producto válido de la lista de sugerencias"); return; }
+        if (isNaN(cantidad) || cantidad <= 0) { alert("Ingresa una cantidad mayor a 0"); return; }
+        const prods = await getAll("productos");
+        const p = prods.find(x => x.id === productoId);
+        if (!p) return;
+        const existente = carrito.find(i => i.productoId === productoId);
+        const cantidadTotalDeseada = (existente ? existente.cantidad : 0) + cantidad;
+        if (cantidadTotalDeseada > p.actual) { alert(`Stock insuficiente. Disponible: ${p.actual} ${p.unidad}`); return; }
+        if (existente) { existente.cantidad += cantidad; existente.subtotal = existente.cantidad * existente.precio; }
+        else { carrito.push({ productoId: p.id, productoNombre: p.nombre, unidad: p.unidad, precio: p.precio, cantidad, subtotal: cantidad * p.precio }); }
+        document.getElementById("ventaProductoInput").value = "";
+        document.getElementById("ventaCantidadInput").value = "0";
+        renderCarrito();
+    }
+    window.quitarDeCarrito = (idx) => { carrito.splice(idx, 1); renderCarrito(); };
+
+    function renderCarrito() {
+        const tbody = document.getElementById("carritoVentaBody");
+        tbody.innerHTML = carrito.map((it, idx) => `<tr><td>${escapeHtml(it.productoNombre)}</td><td>${it.cantidad} ${escapeHtml(it.unidad)}</td><td>${fmtMoney(it.precio)}</td><td>${fmtMoney(it.subtotal)}</td><td><button class="small-btn danger" onclick="quitarDeCarrito(${idx})">🗑️</button></td></tr>`).join("");
+        const total = carrito.reduce((s, i) => s + i.subtotal, 0);
+        document.getElementById("carritoTotal").innerText = fmtMoney(total);
+        actualizarCambio();
+    }
+
+    function actualizarCambio() {
+        const total = carrito.reduce((s, i) => s + i.subtotal, 0);
+        const recibido = parseFloat(document.getElementById("ventaDineroRecibido").value) || 0;
+        const cambio = recibido - total;
+        const campo = document.getElementById("ventaCambio");
+        campo.value = recibido > 0 ? fmtMoney(cambio) : "";
+        campo.style.color = cambio < 0 ? "#dc2626" : "#16a34a";
+        campo.style.fontWeight = "800";
+        actualizarAvisoCambio().catch(() => {});
+    }
+
+    async function actualizarAvisoCambio() {
+        const disp = Math.max(await getEfectivoEnCaja(), 0);
+        const total = carrito.reduce((s, i) => s + i.subtotal, 0);
+        const recibido = parseFloat(document.getElementById("ventaDineroRecibido").value) || 0;
+        let h = `💵 Efectivo en caja: <b>${fmtMoney(disp)}</b>. `;
+        h += total > 0 ? `Para esta venta puedes recibir hasta <b>${fmtMoney(total + disp)}</b> y darle el cambio completo.` : `Es el máximo de cambio que puedes entregar ahora.`;
+        const falta = Math.round((recibido - total - disp) * 100) / 100;
+        if (recibido > 0 && falta > 0.005) h += `<br><span style="color:#dc2626; font-weight:800;">⚠️ Te faltan ${fmtMoney(falta)} para dar el cambio.</span> Puedes cobrar igualmente (quedará marcada) o ingresar antes dinero a la caja.`;
+        h += ` <button type="button" class="small-btn accent" onclick="entradaRapida()">💵 Ingresar dinero a la caja</button>`;
+        document.getElementById("avisoCambio").innerHTML = h;
+    }
+    window.entradaRapida = () => showPromptModal("Ingresar dinero a la caja", "¿Cuánto efectivo ingresas (por ejemplo, sencillo prestado)?", 0, async (val) => {
+        try { await registrarMovimientoDinero("entrada", val, "Ingreso rápido para cambio"); } catch (e) { alert(e.message); }
+    });
+
+    function vaciarVenta() {
+        carrito = [];
+        document.getElementById("ventaCliente").value = "";
+        document.getElementById("ventaProductoInput").value = "";
+        document.getElementById("ventaCantidadInput").value = "0";
+        document.getElementById("ventaDineroRecibido").value = "";
+        renderCarrito();
+    }
+
+    async function procesarVenta(confirmado) {
+        if (carrito.length === 0) { alert("Agrega al menos un producto al carrito"); return; }
+        const total = carrito.reduce((s, i) => s + i.subtotal, 0);
+        const dineroRecibidoTexto = document.getElementById("ventaDineroRecibido").value;
+        if (dineroRecibidoTexto === "" || dineroRecibidoTexto === null) {
+            alert("Debes ingresar el dinero recibido antes de cobrar la venta.");
+            document.getElementById("ventaDineroRecibido").focus();
+            return;
+        }
+        const dineroRecibido = parseFloat(dineroRecibidoTexto);
+        if (isNaN(dineroRecibido) || dineroRecibido < total) {
+            alert(`El dinero recibido (${fmtMoney(dineroRecibido||0)}) no puede ser menor al total de la venta (${fmtMoney(total)}).`);
+            document.getElementById("ventaDineroRecibido").focus();
+            return;
+        }
+        let prods = await getAll("productos");
+        for (const item of carrito) {
+            const p = prods.find(x => x.id === item.productoId);
+            if (!p || p.actual < item.cantidad) { alert(`Stock insuficiente para ${item.productoNombre}`); return; }
+        }
+        const cambioPrevisto = dineroRecibido - total;
+        const efectivoPrevio = Math.max(await getEfectivoEnCaja(), 0);
+        const faltante = Math.round((cambioPrevisto - efectivoPrevio) * 100) / 100;
+        if (faltante > 0.005 && confirmado !== true) {
+            showConfirmModal("Cambio insuficiente", `En caja hay ${fmtMoney(efectivoPrevio)} y debes devolver ${fmtMoney(cambioPrevisto)}: faltan ${fmtMoney(faltante)}. ¿Registrar la venta de todos modos? Quedará marcada para que el jefe la pueda ver.`, () => procesarVenta(true));
+            return;
+        }
+        const ventaId = Date.now().toString();
+        const cliente = document.getElementById("ventaCliente").value.trim();
+        const { fecha, hora } = fechaHoraActual();
+        const cambio = dineroRecibido - total;
+
+        let ventasNuevas = [];
+        carrito.forEach((item, idx) => {
+            const p = prods.find(x => x.id === item.productoId);
+            const antes = p.actual;
+            const despues = antes - item.cantidad;
+            p.actual = despues;
+            ventasNuevas.push({
+                id: `${ventaId}_${idx}`, ventaId, cliente,
+                productoId: p.id, productoNombre: p.nombre, unidad: p.unidad,
+                cantidadVendida: item.cantidad, precio: p.precio, importe: item.subtotal,
+                valorAntes: antes, valorDespues: despues,
+                dineroRecibido, cambio, observaciones: "", fecha, hora, cambioSinFondos: faltante > 0.005 ? faltante : 0, ...quien()
+            });
+        });
+        await saveAll("productos", prods);
+        let vents = await getAll("ventas"); vents.push(...ventasNuevas);
+        await saveAll("ventas", vents);
+
+        vaciarVenta();
+        await updateAllViews();
+        alert(`Venta registrada.\nTotal: ${fmtMoney(total)}\nCambio a entregar: ${fmtMoney(cambio)}`);
+    }
+
+    // --- OPERACIONES RECIENTES (eliminar sin dejar rastro, solo del día actual) ---
+    async function renderOperacionesRecientesVenta() {
+        const grupos = await getVentasGrupos();
+        document.getElementById("ventaRecientesBody").innerHTML = grupos.map(g => `<tr${g.anulado ? ' class="anulada"' : ''}><td>${g.hora}</td><td>${escapeHtml(g.cliente || '-')}</td><td>${escapeHtml(g.productos.join(', '))}</td><td>${fmtMoney(g.importe)}</td><td>${celdaUsuario(g)}</td><td>${g.anulado ? '🚫' : `<button class="small-btn danger" onclick="eliminarVenta('${g.ventaId}')">Anular</button>`}</td></tr>`).join("");
+    }
+    function pedirMotivo(texto) {
+        const m = prompt(texto + "\n\nEscribe el motivo de la anulación (obligatorio):");
+        if (m === null) return null;
+        if (!m.trim()) { alert("El motivo es obligatorio. No se anuló nada."); return null; }
+        return m.trim();
+    }
+    function marcarAnulada(o, motivo) {
+        const { fecha, hora } = fechaHoraActual();
+        Object.assign(o, { anulado: true, anuladoPor: sesion ? sesion.nombre : "", anuladoPorId: sesion ? sesion.id : "", anuladoFecha: fecha, anuladoHora: hora, motivo });
+    }
+    window.eliminarVenta = async (ventaId) => {
+        const vents = await getAll("ventas");
+        const lineas = vents.filter(v => v.ventaId === ventaId && !v.anulado);
+        if (!lineas.length) return;
+        const impVenta = lineas.reduce((a, l) => a + l.importe, 0);
+        const dispCaja = await getEfectivoEnCaja();
+        if (impVenta > dispCaja + 0.005) { alert(`No se puede anular esta venta: dejaría la caja en negativo (en caja hay ${fmtMoney(Math.max(dispCaja, 0))} y la venta es de ${fmtMoney(impVenta)}). Registra antes una entrada de dinero.`); return; }
+        const motivo = pedirMotivo(`Anular la venta de ${fmtMoney(impVenta)}. Se devuelve el stock y se resta de la caja.`);
+        if (motivo === null) return;
+        lineas.forEach(l => marcarAnulada(l, motivo));
+        await saveAll("ventas", vents); await recalcularActuales(); await updateAllViews();
+    };
+
+    async function renderOperacionesRecientesMov() {
+        const movs = await getAll("movimientos");
+        const movsDinero = await getAll("movDinero");
+        const combos = [
+            ...movs.map(m => ({ ...m, categoria: 'producto' })),
+            ...movsDinero.map(m => ({ ...m, categoria: 'dinero' }))
+        ].sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora));
+        document.getElementById("movRecientesBody").innerHTML = combos.map(m => {
+            if (m.categoria === 'producto') {
+                return `<tr${m.anulado ? ' class="anulada"' : ''}><td>${m.hora}</td><td>Producto</td><td>${escapeHtml(m.productoNombre)}</td><td>${m.tipo === 'entrada' ? 'Entrada' : 'Salida'}</td><td>${m.cantidad}</td><td>${celdaUsuario(m)}</td><td>${m.anulado ? '🚫' : `<button class="small-btn danger" onclick="eliminarMovimiento('${m.id}','producto')">Anular</button>`}</td></tr>`;
+            }
+            return `<tr${m.anulado ? ' class="anulada"' : ''}><td>${m.hora}</td><td>Dinero</td><td>${escapeHtml(m.concepto)}</td><td>${m.tipo === 'entrada' ? 'Entrada' : 'Salida'}</td><td>${fmtMoney(m.cantidad)}</td><td>${celdaUsuario(m)}</td><td>${m.anulado ? '🚫' : `<button class="small-btn danger" onclick="eliminarMovimiento('${m.id}','dinero')">Anular</button>`}</td></tr>`;
+        }).join("");
+    }
+    window.eliminarMovimiento = async (id, categoria) => {
+        const store = categoria === 'producto' ? "movimientos" : "movDinero";
+        const rows = await getAll(store), m = rows.find(x => x.id === id);
+        if (!m || m.anulado) return;
+        if (categoria === 'dinero' && m.tipo === "entrada") {
+            const disp = await getEfectivoEnCaja();
+            if (m.cantidad > disp + 0.005) { alert(`No se puede anular esta entrada: dejaría la caja en negativo (en caja hay ${fmtMoney(Math.max(disp, 0))} y la entrada es de ${fmtMoney(m.cantidad)}).`); return; }
+        }
+        if (categoria === 'producto' && m.tipo === "entrada") {
+            const p = (await getAll("productos")).find(x => x.id === m.productoId);
+            if (p && p.actual - m.cantidad < 0) { alert(`No se puede anular esta entrada: dejaría el stock de ${p.nombre} en negativo (hay ${p.actual}).`); return; }
+        }
+        const motivo = pedirMotivo(categoria === 'producto' ? `Anular el movimiento de ${m.productoNombre}.` : `Anular el movimiento de dinero "${m.concepto}" por ${fmtMoney(m.cantidad)}.`);
+        if (motivo === null) return;
+        marcarAnulada(m, motivo);
+        await saveAll(store, rows); await recalcularActuales(); await updateAllViews();
+    };
+
+    // --- USUARIOS Y ROLES (datos locales en esta etapa; luego se sincronizan con Supabase) ---
+    const ROLES = {
+        admin: { tabs: ["usuarios", "licencia", "import_export"], inicio: "usuarios" },
+        vendedor: { tabs: ["venta", "caja", "movimiento", "productos", "import_export"], inicio: "venta" },
+        jefe: { tabs: ["dashboard", "listados", "licencia", "import_export"], inicio: "dashboard" }
+    };
+    let sesion = null, intentosFallidos = 0, bloqueadoHasta = 0;
+    const dirLeer = () => { try { return JSON.parse(localStorage.getItem("ventas_dir")) || { negocios: [], usuarios: [] }; } catch (e) { return { negocios: [], usuarios: [] }; } };
+    const dirGuardar = d => localStorage.setItem("ventas_dir", JSON.stringify(d));
+    const nuevoId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+    const norm = t => String(t || "").trim().toLowerCase();
+    function generarCodigo(d) {
+        const al = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let c;
+        do { c = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => al[b % al.length]).join(""); } while (d.negocios.some(n => n.codigo === c));
+        return c;
+    }
+    function asegurarCodigos(d) { let cambio = false; d.negocios.forEach(n => { if (!n.codigo) { n.codigo = generarCodigo(d); cambio = true; } }); if (cambio) dirGuardar(d); }
+    window.cambiarNegocio = () => { localStorage.removeItem("ventas_negocio"); mostrarLogin(); };
+    function quien() { return sesion ? { usuario: sesion.nombre, usuarioId: sesion.id, negocioId: sesion.negocioId || "" } : { usuario: "", usuarioId: "", negocioId: "" }; }
+
+    async function hashPin(pin, salt) {
+        if (!(window.crypto && crypto.subtle)) throw new Error("Este navegador no permite proteger el PIN. Abre la herramienta desde una dirección https.");
+        const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]);
+        const b = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: new TextEncoder().encode(salt), iterations: 120000, hash: "SHA-256" }, k, 256);
+        return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+    }
+
+    function mostrarLogin(msg) {
+        const d = dirLeer(), hayAdmin = d.usuarios.some(u => u.rol === "admin"), box = document.getElementById("loginBox");
+        const campos = `<div class="campo"><label>Nombre</label><input type="text" id="lgNombre" autocomplete="off"></div><div class="campo"><label>Correo</label><input type="email" id="lgCorreo" autocomplete="off"></div><div class="campo"><label>PIN (mínimo 4 caracteres)</label><input type="password" id="lgPin" inputmode="numeric" autocomplete="off"></div><p id="lgMsg" class="small-text" style="color:#dc2626; font-weight:700;"></p>`;
+        asegurarCodigos(d);
+        const rec = d.negocios.find(n => n.id === localStorage.getItem("ventas_negocio"));
+        const bloqueNegocio = rec
+            ? `<div class="campo"><label>Negocio</label><div style="font-weight:800;">🏪 ${escapeHtml(rec.nombre)}</div><button type="button" class="small-btn secondary" style="margin-top:0.4rem;" onclick="cambiarNegocio()">Cambiar de negocio</button></div>`
+            : `<div class="campo"><label>Código del negocio (vacío si eres administrador)</label><input type="text" id="lgCodigo" autocapitalize="characters" autocomplete="off" maxlength="12"></div>`;
+        box.innerHTML = hayAdmin
+            ? `<div class="card"><h2>🧾 Sistema de Ventas</h2>${bloqueNegocio}${campos}<button type="button" class="primary" onclick="entrar()">Entrar</button></div>`
+            : `<div class="card"><h2>Configuración inicial</h2><p class="small-text">Crea al administrador: es el único que podrá crear negocios y usuarios.</p>${campos}<button type="button" class="success" onclick="crearAdmin()">Crear administrador</button></div>`;
+        document.getElementById("loginScreen").classList.add("active");
+        if (msg) document.getElementById("lgMsg").textContent = msg;
+    }
+    function leerCamposLogin() { return { nombre: document.getElementById("lgNombre").value.trim(), correo: norm(document.getElementById("lgCorreo").value), pin: document.getElementById("lgPin").value }; }
+    function errLogin(t) { document.getElementById("lgMsg").textContent = t; }
+
+    window.crearAdmin = async () => {
+        const c = leerCamposLogin();
+        if (!c.nombre || !/^\S+@\S+\.\S+$/.test(c.correo)) return errLogin("Escribe un nombre y un correo válido.");
+        if (c.pin.length < 4) return errLogin("El PIN debe tener al menos 4 caracteres.");
+        try {
+            const salt = nuevoId(), d = dirLeer();
+            const u = { id: nuevoId(), negocioId: "", nombre: c.nombre, correo: c.correo, rol: "admin", salt, hash: await hashPin(c.pin, salt), activo: true };
+            d.usuarios.push(u); dirGuardar(d); iniciarSesion(u);
+        } catch (e) { errLogin(e.message); }
+    };
+    window.entrar = async () => {
+        if (Date.now() < bloqueadoHasta) return errLogin(`Demasiados intentos. Espera ${Math.ceil((bloqueadoHasta - Date.now()) / 1000)} s.`);
+        const c = leerCamposLogin(), d = dirLeer();
+        const rec = d.negocios.find(n => n.id === localStorage.getItem("ventas_negocio"));
+        const cod = document.getElementById("lgCodigo") ? document.getElementById("lgCodigo").value.trim().toUpperCase() : "";
+        const nb = rec || d.negocios.find(n => cod && n.codigo === cod);
+        const neg = rec ? rec.id : (cod ? (nb ? nb.id : "__ninguno__") : "");
+        const u = d.usuarios.find(x => (x.negocioId || "") === neg && norm(x.nombre) === norm(c.nombre) && norm(x.correo) === c.correo && x.activo !== false);
+        try {
+            if (u && await hashPin(c.pin, u.salt) === u.hash) { intentosFallidos = 0; if (neg) localStorage.setItem("ventas_negocio", neg); return await entrarConLicencia(u); }
+        } catch (e) { return errLogin(e.message); }
+        if (++intentosFallidos >= 5) { bloqueadoHasta = Date.now() + 30000; intentosFallidos = 0; }
+        errLogin("Código, nombre, correo o PIN incorrectos.");
+    };
+    function iniciarSesion(u) {
+        const n = dirLeer().negocios.find(x => x.id === u.negocioId);
+        sesion = { id: u.id, nombre: u.nombre, rol: u.rol, negocioId: u.negocioId || "", negocioNombre: n ? n.nombre : "Administración" };
+        localStorage.setItem("ventas_sesion", JSON.stringify({ uid: u.id, hasta: Date.now() + 12 * 3600 * 1000 }));
+        document.getElementById("loginScreen").classList.remove("active");
+        aplicarRol();
+    }
+    window.salir = () => { localStorage.removeItem("ventas_sesion"); location.reload(); };
+    function aplicarRol() {
+        const r = ROLES[sesion.rol];
+        document.getElementById("userBadge").textContent = `👤 ${sesion.nombre} · ${sesion.rol} · ${sesion.negocioNombre}`;
+        document.querySelectorAll(".tab-btn").forEach(b => { b.style.display = r.tabs.includes(b.dataset.tab) ? "" : "none"; b.classList.toggle("active", b.dataset.tab === r.inicio); });
+        document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === r.inicio));
+        const soloAdmin = sesion.rol === "admin" ? "" : "none";
+        ["btnReiniciarSistema", "eliminarTodosProductos"].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = soloAdmin; });
+        if (sesion.rol === "admin") renderUsuarios();
+        if (sesion.rol !== "vendedor") renderLicencia();
+        refrescarAvisoLicencia();
+    }
+    async function arrancarSesion() {
+        try {
+            const g = JSON.parse(localStorage.getItem("ventas_sesion") || "null");
+            if (g && g.hasta > Date.now()) { const u = dirLeer().usuarios.find(x => x.id === g.uid && x.activo !== false); if (u) return entrarConLicencia(u); }
+        } catch (e) { return mostrarLogin(e.message); }
+        mostrarLogin();
+    }
+    document.addEventListener("DOMContentLoaded", () => {
+        document.getElementById("loginBox").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName !== "TEXTAREA") { const b = e.currentTarget.querySelector("button"); if (b) b.click(); } });
+        arrancarSesion();
+    });
+
+    // Administración de negocios y usuarios
+    function renderUsuarios() {
+        const d = dirLeer(); asegurarCodigos(d);
+        document.getElementById("usNegocio").innerHTML = d.negocios.map(n => `<option value="${n.id}">${escapeHtml(n.nombre)}</option>`).join("");
+        document.getElementById("usuariosLista").innerHTML = d.negocios.length ? d.negocios.map(n => {
+            const us = d.usuarios.filter(u => u.negocioId === n.id);
+            return `<div class="card"><div class="flex-row"><h3 style="margin:0;">🏪 ${escapeHtml(n.nombre)} <span class="small-text">· Código de acceso: <b style="letter-spacing:0.08em; color:var(--color-text);">${n.codigo}</b></span></h3><button type="button" class="small-btn danger" onclick="eliminarNegocio('${n.id}')">🗑️ Negocio</button></div><table><thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th></th></tr></thead><tbody>${us.map(u => `<tr><td>${escapeHtml(u.nombre)}</td><td>${escapeHtml(u.correo)}</td><td>${u.rol}</td><td><button type="button" class="small-btn secondary" title="Cambiar PIN" onclick="cambiarPinUsuario('${u.id}')">🔑</button> <button type="button" class="small-btn danger" onclick="eliminarUsuario('${u.id}')">🗑️</button></td></tr>`).join("") || `<tr><td colspan="4">Sin usuarios</td></tr>`}</tbody></table></div>`;
+        }).join("") : `<div class="card"><p class="small-text">Aún no hay negocios. Crea el primero arriba.</p></div>`;
+    }
+    window.agregarNegocio = () => {
+        const nombre = document.getElementById("nuevoNegocio").value.trim(), d = dirLeer();
+        if (!nombre) return alert("Escribe el nombre del negocio.");
+        if (d.negocios.some(n => norm(n.nombre) === norm(nombre))) return alert("Ya existe un negocio con ese nombre.");
+        d.negocios.push({ id: nuevoId(), nombre, codigo: generarCodigo(d) }); dirGuardar(d);
+        document.getElementById("nuevoNegocio").value = ""; renderUsuarios();
+    };
+    window.agregarUsuario = async () => {
+        const d = dirLeer(), negocioId = document.getElementById("usNegocio").value, rol = document.getElementById("usRol").value;
+        const nombre = document.getElementById("usNombre").value.trim(), correo = norm(document.getElementById("usCorreo").value), pin = document.getElementById("usPin").value;
+        if (!negocioId) return alert("Primero crea un negocio.");
+        if (!nombre || !/^\S+@\S+\.\S+$/.test(correo)) return alert("Escribe un nombre y un correo válido.");
+        if (pin.length < 4) return alert("El PIN debe tener al menos 4 caracteres.");
+        if (d.usuarios.some(u => u.negocioId === negocioId && norm(u.nombre) === norm(nombre) && norm(u.correo) === correo)) return alert("Ese usuario ya existe en el negocio.");
+        try {
+            const salt = nuevoId();
+            d.usuarios.push({ id: nuevoId(), negocioId, nombre, correo, rol, salt, hash: await hashPin(pin, salt), activo: true });
+            dirGuardar(d);
+            ["usNombre", "usCorreo", "usPin"].forEach(i => document.getElementById(i).value = ""); renderUsuarios();
+        } catch (e) { alert(e.message); }
+    };
+    window.cambiarPinUsuario = async (id) => {
+        const d = dirLeer(), u = d.usuarios.find(x => x.id === id); if (!u) return;
+        const pin = prompt(`Nuevo PIN para ${u.nombre} (mínimo 4 caracteres):`);
+        if (pin === null) return;
+        if (pin.length < 4) return alert("El PIN debe tener al menos 4 caracteres.");
+        try { u.salt = nuevoId(); u.hash = await hashPin(pin, u.salt); dirGuardar(d); alert("PIN actualizado."); } catch (e) { alert(e.message); }
+    };
+    window.eliminarUsuario = (id) => showConfirmModal("Eliminar usuario", "El usuario ya no podrá entrar. Sus operaciones anteriores conservan su nombre. ¿Continuar?", () => {
+        const d = dirLeer(); d.usuarios = d.usuarios.filter(u => u.id !== id); dirGuardar(d); renderUsuarios();
+    });
+    window.eliminarNegocio = (id) => showConfirmModal("Eliminar negocio", "Se eliminarán el negocio y todos sus usuarios. ¿Continuar?", () => {
+        const d = dirLeer(); d.negocios = d.negocios.filter(n => n.id !== id); d.usuarios = d.usuarios.filter(u => u.negocioId !== id); dirGuardar(d); renderUsuarios();
+    });
+
+    // --- LICENCIAS (código firmado; el generador y la clave privada son solo del administrador) ---
+    // Pega aquí la clave PÚBLICA creada con GeneradorLicencias.html. Mientras sea null, las licencias no bloquean a nadie.
+    const LICENCIA_CLAVE_PUBLICA = null;
+    let _clavePub = null;
+    const bytesDeB64u = t => { t = t.replace(/-/g, "+").replace(/_/g, "/"); while (t.length % 4) t += "="; return Uint8Array.from(atob(t), c => c.charCodeAt(0)); };
+    const fechaISO = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+    const fmtFecha = iso => iso ? iso.split("-").reverse().join("/") : "-";
+    const difDias = (a, b) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 86400000);
+    const licenciasLeer = () => { try { return JSON.parse(localStorage.getItem("ventas_lic")) || {}; } catch (e) { return {}; } };
+
+    async function leerLicencia(cod) {
+        if (!LICENCIA_CLAVE_PUBLICA) return { ok: false, error: "Las licencias no están configuradas en esta versión." };
+        const p = String(cod || "").replace(/\s+/g, "").split(".");
+        if (p.length !== 3 || p[0] !== "LIC1") return { ok: false, error: "El código no tiene el formato correcto." };
+        try {
+            if (!_clavePub) _clavePub = await crypto.subtle.importKey("jwk", LICENCIA_CLAVE_PUBLICA, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+            const auténtico = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, _clavePub, bytesDeB64u(p[2]), new TextEncoder().encode(p[0] + "." + p[1]));
+            if (!auténtico) return { ok: false, error: "El código no es auténtico." };
+            const d = JSON.parse(new TextDecoder().decode(bytesDeB64u(p[1])));
+            const f = /^\d{4}-\d{2}-\d{2}$/;
+            if (!d.c || !d.i || !f.test(d.e) || !f.test(d.v) || d.v < d.e) return { ok: false, error: "El código está incompleto." };
+            return { ok: true, d };
+        } catch (e) { return { ok: false, error: "No se pudo leer el código." }; }
+    }
+
+    // Reloj protegido: la "fecha efectiva" nunca retrocede, aunque se cambie la fecha del dispositivo.
+    const relojLeer = () => { try { return JSON.parse(localStorage.getItem("ventas_reloj")) || {}; } catch (e) { return {}; } };
+    function relojEstado() { const r = relojLeer(), ahora = Date.now(), visto = r.visto || 0; return { atrasado: ahora < visto - 86400000, efectivo: Math.max(ahora, visto), dias: r.dias || 0 }; }
+    function relojMarcar(extraMs) {
+        const r = relojLeer(), ahora = Date.now(), visto = Math.max(r.visto || 0, extraMs || 0);
+        if (ahora < visto - 86400000) return;
+        const nuevo = Math.max(ahora, visto), dia = fechaISO(nuevo);
+        if (r.dia !== dia) { r.dias = (r.dias || 0) + 1; r.dia = dia; }
+        r.visto = nuevo; localStorage.setItem("ventas_reloj", JSON.stringify(r));
+    }
+    async function relojDesdeOperaciones() {
+        let max = 0;
+        for (const st of ["ventas", "movimientos", "movDinero"]) for (const o of await getAll(st)) { const t = Date.parse(`${o.fecha}T${o.hora}`); if (t > max) max = t; }
+        const r = relojLeer(); if (max > (r.visto || 0)) { r.visto = max; localStorage.setItem("ventas_reloj", JSON.stringify(r)); }
+    }
+
+    async function estadoLicencia(neg) {
+        if (!LICENCIA_CLAVE_PUBLICA) return { estado: "sinConfigurar" };
+        await relojDesdeOperaciones();
+        const rel = relojEstado();
+        if (rel.atrasado) return { estado: "relojAtrasado" };
+        relojMarcar();
+        const cod = licenciasLeer()[neg.id];
+        if (!cod) return { estado: "sinLicencia" };
+        const l = await leerLicencia(cod);
+        if (!l.ok || l.d.c !== neg.codigo) return { estado: "invalida" };
+        const dias = difDias(fechaISO(relojEstado().efectivo), l.d.v);
+        if (dias < 0) return { estado: "vencida", d: l.d, dias };
+        return { estado: dias <= 7 ? "porVencer" : "valida", d: l.d, dias };
+    }
+    const licenciaPermite = st => ["valida", "porVencer", "sinConfigurar"].includes(st.estado);
+
+    async function activarLicencia(cod, negObjetivo) {
+        const l = await leerLicencia(cod);
+        if (!l.ok) return l;
+        const d = dirLeer(), neg = d.negocios.find(n => n.codigo === l.d.c);
+        if (!neg) return { ok: false, error: "Este código no corresponde a ningún negocio de este dispositivo." };
+        if (negObjetivo && neg.id !== negObjetivo.id) return { ok: false, error: "Este código es de otro negocio." };
+        const lics = licenciasLeer(), actual = lics[neg.id] ? await leerLicencia(lics[neg.id]) : null;
+        if (actual && actual.ok) {
+            if (actual.d.i === l.d.i) return { ok: false, error: "Esta licencia ya está activada." };
+            if (l.d.e < actual.d.e) return { ok: false, error: "Este código es más antiguo que la licencia actual." };
+        }
+        const hoy = fechaISO(Date.now());
+        if (l.d.e > fechaISO(Date.now() + 86400000)) return { ok: false, error: "La licencia fue emitida con una fecha posterior a la de este dispositivo. Revisa la fecha y la hora." };
+        if (l.d.v < hoy) return { ok: false, error: "Esta licencia ya está vencida. Pide una nueva." };
+        lics[neg.id] = String(cod).replace(/\s+/g, ""); localStorage.setItem("ventas_lic", JSON.stringify(lics));
+        // Una licencia nueva y auténtica permite recuperar un reloj bloqueado por un cambio de fecha
+        const r = relojLeer(); r.visto = Date.now(); localStorage.setItem("ventas_reloj", JSON.stringify(r));
+        return { ok: true, d: l.d, neg };
+    }
+
+    const MSG_LIC = {
+        sinLicencia: "Este negocio todavía no tiene una licencia activa.",
+        vencida: "La licencia de este negocio está vencida.",
+        invalida: "La licencia guardada no es válida para este negocio.",
+        relojAtrasado: "La fecha del dispositivo es anterior a la última vez que se usó la herramienta. Corrige la fecha y la hora, o activa una licencia nueva."
+    };
+    let licPendiente = null;
+    function mostrarBloqueoLicencia(neg, st, u) {
+        licPendiente = { neg, u };
+        const venc = st.d ? ` Venció el ${fmtFecha(st.d.v)}.` : "";
+        document.getElementById("loginBox").innerHTML = `<div class="card" style="border:2px solid #fecaca;"><h2>🔒 Licencia no válida</h2><p>${MSG_LIC[st.estado] || "No se pudo comprobar la licencia."}${venc}</p><p class="small-text">Negocio: <b>${escapeHtml(neg.nombre)}</b>. Solicita una licencia nueva al administrador y pégala aquí.</p><div class="campo"><label>Código de licencia</label><textarea id="licBloqueoCodigo" rows="4" style="font-family:monospace; font-size:0.8rem;"></textarea></div><p id="lgMsg" class="small-text" style="color:#dc2626; font-weight:700;"></p><button type="button" class="primary" onclick="activarDesdeBloqueo()">Activar licencia</button><button type="button" class="secondary" style="margin-top:0.5rem;" onclick="mostrarLogin()">Volver</button></div>`;
+        document.getElementById("loginScreen").classList.add("active");
+    }
+    window.activarDesdeBloqueo = async () => {
+        const r = await activarLicencia(document.getElementById("licBloqueoCodigo").value, licPendiente.neg);
+        if (!r.ok) return errLogin(r.error);
+        await entrarConLicencia(licPendiente.u);
+    };
+    async function entrarConLicencia(u) {
+        try {
+            if (u.rol !== "admin") {
+                const neg = dirLeer().negocios.find(n => n.id === u.negocioId), st = await estadoLicencia(neg);
+                if (!licenciaPermite(st)) return mostrarBloqueoLicencia(neg, st, u);
+            }
+            iniciarSesion(u);
+        } catch (e) { mostrarLogin("No se pudo comprobar la licencia: " + e.message); }
+    }
+    async function refrescarAvisoLicencia() {
+        const el = document.getElementById("avisoLicencia");
+        if (!sesion || sesion.rol === "admin") { el.style.display = "none"; return; }
+        const st = await estadoLicencia(dirLeer().negocios.find(n => n.id === sesion.negocioId));
+        if (st.estado === "porVencer") { el.textContent = `⚠️ La licencia vence ${st.dias === 0 ? "hoy" : `en ${st.dias} día(s)`} (${fmtFecha(st.d.v)}). Pide la renovación.`; el.style.display = "block"; } else el.style.display = "none";
+        if (!licenciaPermite(st)) {
+            const u = dirLeer().usuarios.find(x => x.id === sesion.id), neg = dirLeer().negocios.find(n => n.id === sesion.negocioId);
+            localStorage.removeItem("ventas_sesion"); sesion = null; mostrarBloqueoLicencia(neg, st, u);
+        }
+    }
+    setInterval(() => { if (sesion) refrescarAvisoLicencia().catch(() => {}); }, 120000);
+
+    async function renderLicencia() {
+        const d = dirLeer(); asegurarCodigos(d);
+        const nombres = { valida: "✅ Vigente", porVencer: "⚠️ Por vencer", vencida: "⛔ Vencida", sinLicencia: "⛔ Sin licencia", invalida: "⛔ No válida", relojAtrasado: "⛔ Fecha del dispositivo atrasada", sinConfigurar: "—" };
+        const negs = sesion.rol === "admin" ? d.negocios : d.negocios.filter(n => n.id === sesion.negocioId), filas = [];
+        for (const n of negs) { const st = await estadoLicencia(n); filas.push(`<tr><td>${escapeHtml(n.nombre)}</td><td>${n.codigo}</td><td>${nombres[st.estado]}</td><td>${st.d ? fmtFecha(st.d.v) : "-"}</td><td>${st.d && st.dias >= 0 ? st.dias : "-"}</td></tr>`); }
+        document.getElementById("licEstado").innerHTML = (LICENCIA_CLAVE_PUBLICA ? "" : `<p style="color:#b91c1c; font-weight:800;">⚠️ Las licencias no están activadas: falta la clave pública en el código. Mientras tanto no se bloquea a nadie.</p>`)
+            + `<table><thead><tr><th>Negocio</th><th>Código</th><th>Estado</th><th>Vence</th><th>Días restantes</th></tr></thead><tbody>${filas.join("") || '<tr><td colspan="5">Sin negocios</td></tr>'}</tbody></table><p class="small-text">Días de uso contados en este dispositivo: ${relojEstado().dias}.</p>`;
+    }
+    window.activarDesdeTab = async () => {
+        const neg = sesion.rol === "admin" ? null : dirLeer().negocios.find(n => n.id === sesion.negocioId);
+        const r = await activarLicencia(document.getElementById("licCodigo").value, neg);
+        if (!r.ok) return alert(r.error);
+        document.getElementById("licCodigo").value = "";
+        alert(`Licencia activada para ${r.neg.nombre} hasta ${fmtFecha(r.d.v)}.`);
+        await renderLicencia(); refrescarAvisoLicencia();
+    };
+
+    // --- PWA: instalable y disponible sin conexión (requiere https o localhost) ---
+    if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+        window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+    }
+
+    // --- CAJA (ARQUEO, persistente en IndexedDB) ---
+    async function renderCaja() {
+        let rows = await getAll("caja");
+        if (rows.length === 0) {
+            rows = [20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50, 20, 10, 5, 1].map(d => ({ denominacion: d, cantidad: 0 }));
+            await saveAll("caja", rows);
+            await setConfig("denomsV21", true);
+        } else if (!(await getConfig("denomsV21", false))) {
+            // Migración única: añade las denominaciones nuevas a cajas ya existentes
+            [2000, 5000, 10000, 20000].forEach(d => { if (!rows.some(r => r.denominacion === d)) rows.push({ denominacion: d, cantidad: 0 }); });
+            await saveAll("caja", rows);
+            await setConfig("denomsV21", true);
+        }
+        rows.sort((a, b) => b.denominacion - a.denominacion);
+        document.getElementById("cajaConteoBody").innerHTML = rows.map(r => {
+            const subtotal = r.cantidad * r.denominacion;
+            return `<tr><td>${fmtMoney(r.denominacion)}</td><td><input type="number" min="0" step="1" value="${r.cantidad}" style="width:100px" onchange="setCajaCantidad(${r.denominacion}, this.value)"></td><td>${fmtMoney(subtotal)}</td><td><button class="small-btn danger" onclick="quitarDenominacion(${r.denominacion})">🗑️</button></td></tr>`;
+        }).join("");
+        const total = rows.reduce((s, r) => s + r.cantidad * r.denominacion, 0);
+        document.getElementById("cajaTotalContado").innerText = fmtMoney(total);
+    }
+    window.setCajaCantidad = async (d, val) => {
+        let rows = await getAll("caja");
+        const row = rows.find(r => r.denominacion === d);
+        if (row) row.cantidad = parseFloat(val) || 0;
+        await saveAll("caja", rows);
+        await renderCaja();
+    };
+    window.quitarDenominacion = async (d) => {
+        let rows = await getAll("caja");
+        rows = rows.filter(r => r.denominacion !== d);
+        await saveAll("caja", rows);
+        await renderCaja();
+    };
+
+    // --- RENDERIZADO PRODUCTOS ---
+    async function renderProductos() {
+        const prods = await getAll("productos");
+        document.getElementById("listaProductos").innerHTML = prods.map(p => `<tr><td>${escapeHtml(p.nombre)}</td><td>${escapeHtml(p.unidad)}</td><td>${p.inicial}</td><td>${p.precio}</td><td>${p.actual}</td><td><button class="small-btn secondary" onclick="editP('${p.id}')">✏️</button> <button class="small-btn danger" onclick="delP('${p.id}')">🗑️</button></td></tr>`).join("");
+    }
+
+    window.editP = async (id) => { const p = (await getAll("productos")).find(x => x.id === id); if (p) { document.getElementById("prodNombre").value = p.nombre; document.getElementById("prodUnidad").value = p.unidad; document.getElementById("prodInicial").value = p.inicial; document.getElementById("prodPrecio").value = p.precio; document.getElementById("editProductoId").value = p.id; } };
+    window.delP = (id) => showConfirmModal("Eliminar producto", "¿Eliminar este producto y su historial asociado (ventas/movimientos)?", async () => {
+        await saveAll("productos", (await getAll("productos")).filter(p => p.id !== id));
+        await saveAll("movimientos", (await getAll("movimientos")).filter(m => m.productoId !== id));
+        await saveAll("ventas", (await getAll("ventas")).filter(v => v.productoId !== id));
+        await updateAllViews();
+    });
+
+    // --- AGREGACIONES PARA RESUMENES / PRINT ---
+    async function getVentasGrupos() {
+        const vents = await getAll("ventas");
+        const map = {};
+        vents.forEach(v => {
+            if (!map[v.ventaId]) map[v.ventaId] = { ventaId: v.ventaId, cliente: v.cliente, fecha: v.fecha, hora: v.hora, productos: [], importe: 0, dineroRecibido: v.dineroRecibido, cambio: v.cambio, sinFondos: Number(v.cambioSinFondos) || 0, usuario: v.usuario || "", anulado: !!v.anulado, anuladoPor: v.anuladoPor || "", motivo: v.motivo || "" };
+            map[v.ventaId].productos.push(`${v.productoNombre} x${v.cantidadVendida}`);
+            map[v.ventaId].importe += v.importe;
+        });
+        return Object.values(map).sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora));
+    }
+
+    async function getMovimientosCombinados() {
+        const movs = await getAll("movimientos");
+        const movsDinero = await getAll("movDinero");
+        const combinados = [
+            ...movs.map(m => ({ fecha: m.fecha, hora: m.hora, categoria: "Producto", detalle: `${m.productoNombre} (${m.unidad})`, tipo: m.tipo === "entrada" ? "Entrada" : "Salida", cantidad: String(m.cantidad), observaciones: m.observaciones || "", usuario: m.usuario || "", anulado: !!m.anulado, anuladoPor: m.anuladoPor || "", motivo: m.motivo || "" })),
+            ...movsDinero.map(m => ({ fecha: m.fecha, hora: m.hora, categoria: "Dinero", detalle: m.concepto, tipo: m.tipo === "entrada" ? "Entrada" : "Salida", cantidad: fmtMoney(m.cantidad), observaciones: "", usuario: m.usuario || "", anulado: !!m.anulado, anuladoPor: m.anuladoPor || "", motivo: m.motivo || "" }))
+        ];
+        return combinados.sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora));
+    }
+
+    async function getIPVRows() {
+        const prods = await getAll("productos"); const movs = activos(await getAll("movimientos")); const vents = activos(await getAll("ventas"));
+        return prods.filter(p => movs.some(m => m.productoId === p.id) || vents.some(v => v.productoId === p.id)).map(p => {
+            let ent = 0, sal = 0;
+            movs.filter(m => m.productoId === p.id).forEach(m => m.tipo === "entrada" ? ent += m.cantidad : sal += m.cantidad);
+            let ven = vents.filter(v => v.productoId === p.id).reduce((s, v) => s + v.cantidadVendida, 0);
+            let imp = vents.filter(v => v.productoId === p.id).reduce((s, v) => s + v.importe, 0);
+            return { nombre: p.nombre, unidad: p.unidad, inicial: p.inicial, movNeto: ent - sal, venTot: ven, importe: imp, actual: p.actual };
+        });
+    }
+
+    function ventaRowHTML(g) {
+        return `<tr${g.anulado ? ' class="anulada"' : ''}><td>${g.fecha}</td><td>${g.hora}</td><td>${escapeHtml(g.cliente || '-')}</td><td>${escapeHtml(g.productos.join(', '))}</td><td>${fmtMoney(g.importe)}</td><td>${fmtMoney(g.dineroRecibido || 0)}</td><td>${fmtMoney(g.cambio || 0)}${g.sinFondos > 0 ? ` <span title="Faltaron ${fmtMoney(g.sinFondos)} en caja para el cambio">⚠️</span>` : ""}</td><td>${celdaUsuario(g)}</td></tr>`;
+    }
+    function movRowHTML(m) {
+        return `<tr${m.anulado ? ' class="anulada"' : ''}><td>${m.fecha}</td><td>${m.hora}</td><td>${m.categoria}</td><td>${escapeHtml(m.detalle)}</td><td>${m.tipo}</td><td>${m.cantidad}</td><td>${escapeHtml(m.observaciones || '')}</td><td>${celdaUsuario(m)}</td></tr>`;
+    }
+    function ipvRowHTML(r) {
+        return `<tr><td>${escapeHtml(r.nombre)}</td><td>${escapeHtml(r.unidad)}</td><td>${r.inicial}</td><td>${r.movNeto}</td><td>${r.venTot}</td><td>${fmtMoney(r.importe)}</td><td>${r.actual}</td></tr>`;
+    }
+
+    async function renderListados() {
+        const grupos = await getVentasGrupos();
+        const { slice: vSlice, totalP: vTotalP } = paginate(grupos, pagVentasActual);
+        document.getElementById("ventasList").innerHTML = vSlice.map(ventaRowHTML).join("");
+        document.getElementById("pagVentas").innerHTML = paginationHTML(pagVentasActual, vTotalP, "changePageVentas");
+
+        const movs = await getMovimientosCombinados();
+        const { slice: mSlice, totalP: mTotalP } = paginate(movs, pagMovsActual);
+        document.getElementById("movimientosList").innerHTML = mSlice.map(movRowHTML).join("");
+        document.getElementById("pagMovs").innerHTML = paginationHTML(pagMovsActual, mTotalP, "changePageMovs");
+    }
+    window.changePageMovs = async (p) => { pagMovsActual = p; await renderListados(); };
+    window.changePageVentas = async (p) => { pagVentasActual = p; await renderListados(); };
+
+    async function actualizarDashboard() {
+        const movsT = await getAll("movimientos"), movsDineroT = await getAll("movDinero"), ventsT = await getAll("ventas");
+        const movs = activos(movsT), movsDinero = activos(movsDineroT), vents = activos(ventsT);
+        const nAnul = new Set(ventsT.filter(v => v.anulado).map(v => v.ventaId)).size + movsT.filter(m => m.anulado).length + movsDineroT.filter(m => m.anulado).length;
+        document.getElementById("avisoAnuladas").innerText = nAnul ? `🚫 ${nAnul} operación(es) anulada(s) en el historial.` : "";
+        const gruposVenta = new Set(vents.map(v => v.ventaId));
+        document.getElementById("totalVentas").innerText = gruposVenta.size;
+        document.getElementById("totalMovimientos").innerText = movs.length + movsDinero.length;
+        const importeVentas = vents.reduce((s, v) => s + v.importe, 0);
+        document.getElementById("totalImporteVentas").innerText = fmtMoney(importeVentas);
+        const entradas = movsDinero.filter(m => m.tipo === "entrada").reduce((s, m) => s + m.cantidad, 0);
+        const salidas = movsDinero.filter(m => m.tipo === "salida").reduce((s, m) => s + m.cantidad, 0);
+        const efectivoInicial = await getConfig("efectivoInicial", 0);
+        document.getElementById("efectivoCaja").innerText = fmtMoney(efectivoInicial + importeVentas + entradas - salidas);
+        const sinFondos = new Set(vents.filter(v => (Number(v.cambioSinFondos) || 0) > 0).map(v => v.ventaId));
+        document.getElementById("avisoCambioSinFondos").innerText = sinFondos.size ? `⚠️ ${sinFondos.size} venta(s) se registraron sin efectivo suficiente en caja para el cambio.` : "";
+    }
+
+    async function renderResumenProductos() {
+        const rows = await getIPVRows();
+        document.getElementById("resumenProductosList").innerHTML = rows.map(ipvRowHTML).join("");
+    }
+
+    // --- IMPRESIÓN (con fecha/hora y nombre de archivo sugerido) ---
+    function imprimirConTitulo(prefijoArchivo, htmlContenido) {
+        const originalTitle = document.title;
+        document.title = nombreArchivoTimestamp(prefijoArchivo);
+        const cab = `<div class="print-head"><div>${escapeHtml(sesion ? sesion.negocioNombre : "")}</div><div>Usuario: ${escapeHtml(sesion ? sesion.nombre : "")}</div></div>`;
+        document.getElementById("printArea").innerHTML = cab + htmlContenido;
+        window.print();
+        setTimeout(() => { document.title = originalTitle; }, 1000);
+    }
+
+    async function imprimirSeccion(tipo) {
+        let html = "", prefijo = "Resumen";
+        if (tipo === 'ventas') {
+            const grupos = await getVentasGrupos();
+            prefijo = "Ventas";
+            html = `<h2>Resumen de Ventas</h2><p class="print-meta">Generado: ${fechaHoraTexto()}</p><table><thead><tr><th>Fecha</th><th>Hora</th><th>Cliente</th><th>Productos</th><th>Importe</th><th>Recibido</th><th>Cambio</th><th>Usuario</th></tr></thead><tbody>${grupos.map(ventaRowHTML).join("")}</tbody></table>`;
+        } else if (tipo === 'movimientos') {
+            const movs = await getMovimientosCombinados();
+            prefijo = "Movimientos";
+            html = `<h2>Resumen de Movimientos</h2><p class="print-meta">Generado: ${fechaHoraTexto()}</p><table><thead><tr><th>Fecha</th><th>Hora</th><th>Categoría</th><th>Detalle</th><th>Tipo</th><th>Cantidad</th><th>Observ.</th><th>Usuario</th></tr></thead><tbody>${movs.map(movRowHTML).join("")}</tbody></table>`;
+        } else if (tipo === 'ipv') {
+            const rows = await getIPVRows();
+            const totalIPV = rows.reduce((s, r) => s + r.importe, 0);
+            prefijo = "IPV";
+            html = `<h2>IPV - Inventario y Productos Vendidos</h2><p class="print-meta">Generado: ${fechaHoraTexto()}</p><p class="print-total">Importe total vendido: ${fmtMoney(totalIPV)}</p><table><thead><tr><th>Producto</th><th>Unid</th><th>Ini</th><th>Mov(Neto)</th><th>Ven(Tot)</th><th>Importe</th><th>Actual</th></tr></thead><tbody>${rows.map(ipvRowHTML).join("")}</tbody></table>`;
+        }
+        imprimirConTitulo(prefijo, html);
+    }
+    window.imprimirSeccion = imprimirSeccion;
+
+    async function imprimirInventario() {
+        const prods = await getAll("productos");
+        const html = `<h2>Inventario de Productos</h2><p class="print-meta">Generado: ${fechaHoraTexto()}</p><table><thead><tr><th>Producto</th><th>Unidad</th><th>Inicial</th><th>Precio</th><th>Actual</th></tr></thead><tbody>${prods.map(p => `<tr><td>${escapeHtml(p.nombre)}</td><td>${escapeHtml(p.unidad)}</td><td>${p.inicial}</td><td>${fmtMoney(p.precio)}</td><td>${p.actual}</td></tr>`).join("")}</tbody></table>`;
+        imprimirConTitulo("Inventario", html);
+    }
+    window.imprimirInventario = imprimirInventario;
+
+    async function imprimirTodo() {
+        const grupos = await getVentasGrupos();
+        const movs = await getMovimientosCombinados();
+        const rows = await getIPVRows();
+        const totalIPV = rows.reduce((s, r) => s + r.importe, 0);
+        const html = `
+            <h2>Resumen de Ventas</h2><p class="print-meta">Generado: ${fechaHoraTexto()}</p><table><thead><tr><th>Fecha</th><th>Hora</th><th>Cliente</th><th>Productos</th><th>Importe</th><th>Recibido</th><th>Cambio</th><th>Usuario</th></tr></thead><tbody>${grupos.map(ventaRowHTML).join("")}</tbody></table>
+            <h2>Resumen de Movimientos</h2><p class="print-meta">Generado: ${fechaHoraTexto()}</p><table><thead><tr><th>Fecha</th><th>Hora</th><th>Categoría</th><th>Detalle</th><th>Tipo</th><th>Cantidad</th><th>Observ.</th><th>Usuario</th></tr></thead><tbody>${movs.map(movRowHTML).join("")}</tbody></table>
+            <h2>IPV - Inventario y Productos Vendidos</h2><p class="print-meta">Generado: ${fechaHoraTexto()}</p><p class="print-total">Importe total vendido: ${fmtMoney(totalIPV)}</p><table><thead><tr><th>Producto</th><th>Unid</th><th>Ini</th><th>Mov(Neto)</th><th>Ven(Tot)</th><th>Importe</th><th>Actual</th></tr></thead><tbody>${rows.map(ipvRowHTML).join("")}</tbody></table>
+        `;
+        imprimirConTitulo("ResumenGeneral", html);
+    }
+
+    // --- EXPORT / IMPORT CSV ---
+    async function exportProductosCSV() {
+        const p = await getAll("productos");
+        const csv = toCSV(p, ['id', 'nombre', 'unidad', 'inicial', 'precio', 'actual']);
+        const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csv], { type: "text/csv;charset=utf-8" });
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `Productos_${getTimestamp()}.csv`; a.click();
+    }
+
+    async function importProductosCSV(file) {
+        const reader = new FileReader();
+        reader.onload = async (e) => {
+            try {
+                const prods = parseCSVData(e.target.result, ['id', 'nombre', 'unidad', 'inicial', 'precio', 'actual']);
+                showConfirmModal("Importar Productos", "Se reemplazarán los productos. ¿Continuar?", async () => {
+                    await saveAll("productos", prods); await recalcularActuales(); await updateAllViews(); alert("Productos importados.");
+                });
+            } catch (err) { alert("Error procesando CSV: " + err.message); }
+        };
+        reader.readAsText(file, 'UTF-8');
+    }
+
+    async function exportBackupCompletoCSV() {
+        const p = await getAll("productos"); const m = await getAll("movimientos"); const v = await getAll("ventas");
+        const md = await getAll("movDinero"); const caja = await getAll("caja"); const cfg = await getAll("config");
+        let csv = "## PRODUCTOS\n" + toCSV(p, ['id', 'nombre', 'unidad', 'inicial', 'precio', 'actual']) + "\n\n";
+        csv += "## MOVIMIENTOS\n" + toCSV(m, ['id', 'productoId', 'productoNombre', 'unidad', 'precio', 'tipo', 'cantidad', 'valorAntes', 'valorDespues', 'observaciones', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']) + "\n\n";
+        csv += "## VENTAS\n" + toCSV(v, ['id', 'ventaId', 'cliente', 'productoId', 'productoNombre', 'unidad', 'cantidadVendida', 'precio', 'importe', 'valorAntes', 'valorDespues', 'dineroRecibido', 'cambio', 'observaciones', 'fecha', 'hora', 'cambioSinFondos', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']) + "\n\n";
+        csv += "## MOVIMIENTOS_DINERO\n" + toCSV(md, ['id', 'tipo', 'cantidad', 'concepto', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']) + "\n\n";
+        csv += "## CAJA\n" + toCSV(caja, ['denominacion', 'cantidad']) + "\n\n";
+        csv += "## CONFIG\n" + toCSV(cfg, ['clave', 'valor']) + "\n";
+
+        const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csv], { type: "text/csv;charset=utf-8" });
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `BackupCompleto_${getTimestamp()}.csv`; a.click();
+    }
+
+    async function importBackupCompletoCSV(file) {
+        const reader = new FileReader();
+        reader.onload = async (e) => {
+            try {
+                const sections = e.target.result.split(/##\s+/).filter(s => s.trim() !== "");
+                let prods = [], movs = [], vents = [], movsDinero = [], caja = [], cfg = [];
+                for (let sec of sections) {
+                    const firstLineEnd = sec.indexOf('\n');
+                    const tableName = sec.substring(0, firstLineEnd).trim();
+                    const csvContent = sec.substring(firstLineEnd + 1).trim();
+                    if (tableName.startsWith("PRODUCTOS")) prods = parseCSVData(csvContent, ['id', 'nombre', 'unidad', 'inicial', 'precio', 'actual']);
+                    else if (tableName.startsWith("MOVIMIENTOS_DINERO")) movsDinero = parseCSVData(csvContent, ['id', 'tipo', 'cantidad', 'concepto', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']);
+                    else if (tableName.startsWith("MOVIMIENTOS")) movs = parseCSVData(csvContent, ['id', 'productoId', 'productoNombre', 'unidad', 'precio', 'tipo', 'cantidad', 'valorAntes', 'valorDespues', 'observaciones', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']);
+                    else if (tableName.startsWith("VENTAS")) vents = parseCSVData(csvContent, ['id', 'ventaId', 'cliente', 'productoId', 'productoNombre', 'unidad', 'cantidadVendida', 'precio', 'importe', 'valorAntes', 'valorDespues', 'dineroRecibido', 'cambio', 'observaciones', 'fecha', 'hora', 'cambioSinFondos', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']);
+                    else if (tableName.startsWith("CAJA")) caja = parseCSVData(csvContent, ['denominacion', 'cantidad']);
+                    else if (tableName.startsWith("CONFIG")) cfg = parseCSVData(csvContent, ['clave', 'valor']);
+                }
+                showConfirmModal("Importar Backup", "Reemplazará TODA la base de datos. ¿Continuar?", async () => {
+                    if (prods.length > 0) await saveAll("productos", prods);
+                    if (movs.length > 0) await saveAll("movimientos", movs);
+                    if (vents.length > 0) await saveAll("ventas", vents);
+                    await saveAll("movDinero", movsDinero);
+                    if (caja.length > 0) await saveAll("caja", caja);
+                    if (cfg.length > 0) await saveAll("config", cfg);
+                    await recalcularActuales(); await updateAllViews(); await renderCaja(); alert("Backup restaurado.");
+                });
+            } catch (err) { alert("Error procesando CSV: " + err.message); }
+        };
+        reader.readAsText(file, 'UTF-8');
+    }
+
+    // --- INICIALIZACIÓN Y EVENTOS ---
+    document.addEventListener("DOMContentLoaded", async () => {
+        document.getElementById("fechaHoy").textContent = new Date().toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+        await initDB(); await recalcularActuales(); await updateAllViews();
+        renderCarrito(); await renderCaja();
+
+        document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => {
+            if (sesion && !ROLES[sesion.rol].tabs.includes(btn.getAttribute("data-tab"))) return;
+            if (btn.getAttribute("data-tab") === "licencia" && sesion) renderLicencia();
+            document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active")); document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+            btn.classList.add("active"); document.getElementById(btn.getAttribute("data-tab")).classList.add("active");
+        }));
+
+        document.getElementById("productoForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            await guardarProducto({ id: document.getElementById("editProductoId").value || undefined, nombre: document.getElementById("prodNombre").value, unidad: document.getElementById("prodUnidad").value, inicial: parseFloat(document.getElementById("prodInicial").value), precio: parseFloat(document.getElementById("prodPrecio").value) });
+            e.target.reset(); document.getElementById("editProductoId").value = "";
+        });
+
+        document.getElementById("movimientoForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            try {
+                const texto = document.getElementById("movProductoInput").value.trim();
+                const productoId = resolverProductoIdPorTexto(texto);
+                if (!productoId) { alert("Selecciona un producto válido de la lista de sugerencias"); return; }
+                await registrarMovimiento(productoId, document.getElementById("movTipo").value, document.getElementById("movCantidad").value, document.getElementById("movObservaciones").value);
+                e.target.reset();
+            } catch (err) { alert(err.message); }
+        });
+
+        document.getElementById("movimientoDineroForm").addEventListener("submit", async (e) => {
+            e.preventDefault(); try { await registrarMovimientoDinero(document.getElementById("movDineroTipo").value, document.getElementById("movDineroCantidad").value, document.getElementById("movDineroConcepto").value); e.target.reset(); } catch (err) { alert(err.message); }
+        });
+
+        // Ventas (carrito)
+        document.getElementById("btnAgregarCarrito").addEventListener("click", agregarAlCarrito);
+        document.getElementById("ventaDineroRecibido").addEventListener("input", actualizarCambio);
+        document.getElementById("btnPagoExacto").addEventListener("click", () => {
+            const total = carrito.reduce((s, i) => s + i.subtotal, 0);
+            document.getElementById("ventaDineroRecibido").value = total;
+            actualizarCambio();
+        });
+        document.getElementById("btnCobrarVenta").addEventListener("click", () => procesarVenta());
+        const pr = document.getElementById("pagoRapido");
+        pr.innerHTML = `<span class="small-text">Recibido:</span>` + [500, 1000, 2000, 5000, 10000, 20000].map(v => `<button type="button" class="small-btn secondary" data-v="${v}">${v}</button>`).join("");
+        pr.addEventListener("click", e => { const b = e.target.closest("button[data-v]"); if (!b) return; document.getElementById("ventaDineroRecibido").value = b.dataset.v; actualizarCambio(); });
+        document.getElementById("btnCancelarVenta").addEventListener("click", () => showConfirmModal("Vaciar venta", "¿Vaciar el carrito y cancelar la venta en curso?", vaciarVenta));
+
+        // Caja
+        document.getElementById("btnAgregarDenominacion").addEventListener("click", async () => {
+            const val = parseFloat(document.getElementById("nuevaDenominacion").value);
+            if (!val || val <= 0) { alert("Ingresa un valor válido"); return; }
+            let rows = await getAll("caja");
+            if (!rows.some(r => r.denominacion === val)) rows.push({ denominacion: val, cantidad: 0 });
+            await saveAll("caja", rows);
+            document.getElementById("nuevaDenominacion").value = "";
+            await renderCaja();
+        });
+        document.getElementById("btnLimpiarCaja").addEventListener("click", () => showConfirmModal("Reiniciar conteo", "¿Reiniciar todas las cantidades a 0?", async () => {
+            let rows = await getAll("caja"); rows.forEach(r => r.cantidad = 0); await saveAll("caja", rows); await renderCaja();
+        }));
+        document.getElementById("btnUsarComoDineroRecibido").addEventListener("click", async () => {
+            const rows = await getAll("caja");
+            const total = rows.reduce((s, r) => s + r.cantidad * r.denominacion, 0);
+            document.getElementById("ventaDineroRecibido").value = total;
+            actualizarCambio();
+            document.querySelector('.tab-btn[data-tab="venta"]').click();
+        });
+        document.getElementById("btnGuardarEfectivoInicial").addEventListener("click", () => showConfirmModal("Efectivo inicial", "¿Guardar este total contado como el efectivo inicial del día?", async () => {
+            const rows = await getAll("caja");
+            const total = rows.reduce((s, r) => s + r.cantidad * r.denominacion, 0);
+            await setConfig("efectivoInicial", total);
+            await actualizarDashboard();
+            alert(`Efectivo inicial guardado: ${fmtMoney(total)}`);
+        }));
+
+        // Resúmenes
+        document.getElementById("btnImprimirTodo").addEventListener("click", imprimirTodo);
+
+        // CSV Productos
+        document.getElementById("exportarProductosCSV").onclick = exportProductosCSV;
+        document.getElementById("importarProductosBtn").onclick = () => document.getElementById("importProductosFile").click();
+        document.getElementById("importProductosFile").onchange = e => { if (e.target.files[0]) importProductosCSV(e.target.files[0]); e.target.value = ""; };
+
+        // Backup completo
+        document.getElementById("btnExportarBackupCompleto").onclick = exportBackupCompletoCSV;
+        document.getElementById("btnImportarBackupCompleto").onclick = () => document.getElementById("importBackupCompletoFile").click();
+        document.getElementById("importBackupCompletoFile").onchange = e => { if (e.target.files[0]) importBackupCompletoCSV(e.target.files[0]); e.target.value = ""; };
+
+        // Mantenimiento
+        document.getElementById("btnInicioDia").onclick = () => showConfirmModal("Inicio de día", "Se guardará el stock actual como inicial y se borrarán las ventas y movimientos del día. ¿Continuar?", async () => {
+            let prods = await getAll("productos"); prods.forEach(p => p.inicial = p.actual);
+            await saveAll("productos", prods); await saveAll("movimientos", []); await saveAll("ventas", []); await saveAll("movDinero", []);
+            carrito = [];
+            let cajaRows = await getAll("caja"); cajaRows.forEach(r => r.cantidad = 0); await saveAll("caja", cajaRows);
+            renderCarrito(); await renderCaja();
+            await updateAllViews();
+            showPromptModal("Efectivo inicial del día", "¿Con cuánto efectivo arrancas la caja hoy? (déjalo en 0 si no aplica)", 0, async (val) => {
+                await setConfig("efectivoInicial", val);
+                await actualizarDashboard();
+            });
+        });
+
+        document.getElementById("btnEliminarRegistros").onclick = () => showConfirmModal("Borrar historial", "¿Borrar historial de ventas y movimientos? El stock actual se recalculará a partir del inicial.", async () => { await saveAll("movimientos", []); await saveAll("ventas", []); await saveAll("movDinero", []); await recalcularActuales(); await updateAllViews(); });
+
+        document.getElementById("eliminarTodosProductos").onclick = () => showConfirmModal("Eliminar todos los productos", "Se eliminará el catálogo de productos. El historial de ventas y movimientos NO se borrará (queda registrado con los nombres guardados). ¿Continuar?", async () => {
+            await saveAll("productos", []); await updateAllViews();
+        });
+
+        document.getElementById("btnReiniciarSistema").addEventListener("click", () => showConfirmModal("⚠️ Reiniciar sistema completo", "Esto borrará TODOS los productos, ventas, movimientos, caja y configuración. Esta acción no se puede deshacer.", () => {
+            showConfirmModal("Confirmar de nuevo", "¿Estás completamente seguro? Se perderá toda la información del sistema.", async () => {
+                await saveAll("productos", []); await saveAll("movimientos", []); await saveAll("ventas", []); await saveAll("movDinero", []); await saveAll("caja", []); await saveAll("config", []);
+                await updateAllViews(); await renderCaja();
+                alert("Sistema reiniciado completamente.");
+            });
+        }));
+    });
+</script>
+</body>
+</html>
