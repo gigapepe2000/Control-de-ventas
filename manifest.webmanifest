@@ -2,7 +2,7 @@
   "name": "Sistema de Ventas",
   "short_name": "Ventas",
   "description": "Ventas, caja e inventario que siguen funcionando sin conexión",
-  "start_url": "./VentasPP_v2_4.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
