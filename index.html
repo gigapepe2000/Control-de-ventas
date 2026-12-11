@@ -893,7 +893,7 @@
 
     // --- CONEXIÓN CON EL SERVIDOR, USUARIOS Y ROLES ---
     // Dirección del servidor (Cloudflare Worker).
-    const API_URL = "https://control-ventas-api.gigapepe2000.workers.dev";
+    const API_URL = "https://control-ventas-api.gigapepe2000.workers.dev".replace(/\/+$/, "");
     const ROLES = {
         admin: { tabs: ["usuarios", "licencia", "import_export"], inicio: "usuarios" },
         vendedor: { tabs: ["venta", "caja", "movimiento", "productos", "import_export"], inicio: "venta" },
