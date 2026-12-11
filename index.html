@@ -156,7 +156,7 @@
     <div class="topbar">
         <div class="brand">🧾 Sistema de Ventas</div>
         <div class="date-badge" id="fechaHoy"></div>
-        <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;"><div class="date-badge" id="userBadge" style="text-transform:none;"></div><button type="button" class="small-btn secondary" onclick="salir()">Salir</button></div>
+        <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;"><div class="date-badge" id="userBadge" style="text-transform:none;"></div><span id="estadoSync" class="small-text" style="display:none; font-weight:700;"></span><button type="button" id="btnSync" class="small-btn secondary" style="display:none;" onclick="sincronizar()">🔄</button><button type="button" class="small-btn secondary" onclick="salir()">Salir</button></div>
     </div>
 
     <div id="avisoLicencia" style="display:none; background:#fef3c7; border:1px solid #fcd34d; color:#92400e; font-weight:700; padding:0.7rem 1rem; border-radius:0.8rem; margin-bottom:1rem;"></div>
@@ -377,7 +377,7 @@
                 <div style="flex:1"><label>Rol*</label><select id="usRol"><option value="vendedor">Vendedor</option><option value="jefe">Jefe</option></select></div>
                 <div style="flex:1.5"><label>Nombre*</label><input type="text" id="usNombre"></div>
                 <div style="flex:1.5"><label>Correo*</label><input type="email" id="usCorreo"></div>
-                <div style="flex:1"><label>PIN inicial*</label><input type="password" id="usPin" inputmode="numeric" autocomplete="new-password"></div>
+                <div style="flex:1"><label>Contraseña inicial* (mín. 8)</label><input type="password" id="usPin" autocomplete="new-password"></div>
                 <div style="flex:1"><button type="button" class="success" onclick="agregarUsuario()">➕ Crear usuario</button></div>
             </div>
             <p class="small-text">Vendedor: Ventas, Caja, Movimientos e Inventario. Jefe: Panel Principal y Resúmenes. Ambos pueden importar/exportar.</p>
@@ -409,7 +409,7 @@
 
 </div>
 
-<div id="loginScreen" class="active"><div id="loginBox"></div><div style="position:fixed; bottom:8px; left:0; right:0; text-align:center; font-size:0.75rem; color:#94a3b8;">Versión 2.5</div></div>
+<div id="loginScreen" class="active"><div id="loginBox"></div><div style="position:fixed; bottom:8px; left:0; right:0; text-align:center; font-size:0.75rem; color:#94a3b8;">Versión 3.0</div></div>
 <div id="printArea"></div>
 
 <div id="modalConfirm" class="modal-overlay">
@@ -432,7 +432,7 @@
 <script>
     // --- DATABASE WRAPPER (IndexedDB, conexión única reutilizada) ---
     const DB_NAME = "VentasMiNegocioDB2";
-    const DB_VERSION = 3;
+    const DB_VERSION = 4;
     let dbConnection = null;
     let dbConnectionPromise = null;
 
@@ -449,6 +449,7 @@
                 if (!db.objectStoreNames.contains("movDinero")) db.createObjectStore("movDinero", { keyPath: "id" });
                 if (!db.objectStoreNames.contains("caja")) db.createObjectStore("caja", { keyPath: "denominacion" });
                 if (!db.objectStoreNames.contains("config")) db.createObjectStore("config", { keyPath: "clave" });
+                if (!db.objectStoreNames.contains("sync")) db.createObjectStore("sync", { keyPath: "clave" });
             };
             req.onblocked = () => {
                 alert("Hay otra pestaña abierta con esta misma herramienta y no se puede actualizar la base de datos. Cierra las demás pestañas y recarga esta página.");
@@ -478,7 +479,7 @@
         });
     }
 
-    async function saveAll(storeName, dataArray) {
+    async function saveAllRaw(storeName, dataArray) {
         const db = await initDB();
         return new Promise((resolve, reject) => {
             const tx = db.transaction(storeName, "readwrite");
@@ -488,6 +489,35 @@
             tx.oncomplete = () => resolve();
             tx.onerror = () => reject(tx.error);
         });
+    }
+
+    // --- Escritura con registro de cambios para sincronizar ---
+    const SYNC_STORES = ["productos", "movimientos", "ventas", "movDinero", "caja", "config"];
+    const llaveDe = (c, r) => c === "caja" ? String(r.denominacion) : c === "config" ? r.clave : r.id;
+    const estable = v => JSON.stringify(v, (k, x) => x && typeof x === "object" && !Array.isArray(x) ? Object.keys(x).sort().reduce((a, kk) => (a[kk] = x[kk], a), {}) : x);
+    const firmaDe = (c, r) => { const o = Object.assign({}, r); if (c === "productos") delete o.actual; return estable(o); };   // "actual" se recalcula en cada dispositivo
+    const idbReq = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    async function rawPut(store, row) { const db = await initDB(); return idbReq(db.transaction(store, "readwrite").objectStore(store).put(row)); }
+    async function rawGet(store, key) { const db = await initDB(); return idbReq(db.transaction(store, "readonly").objectStore(store).get(key)); }
+    async function rawDelete(store, key) { const db = await initDB(); return idbReq(db.transaction(store, "readwrite").objectStore(store).delete(key)); }
+    async function rawClear(store) { const db = await initDB(); return idbReq(db.transaction(store, "readwrite").objectStore(store).clear()); }
+    async function syncGet(k) { const r = await rawGet("sync", k); return r ? r.valor : undefined; }
+    function syncSet(k, v) { return rawPut("sync", { clave: k, valor: v }); }
+    const idUnico = () => Date.now().toString() + "-" + Math.random().toString(36).slice(2, 6);
+    async function registrarCambios(store, nuevas) {
+        const mapa = new Map((await getAll(store)).map(r => [llaveDe(store, r), r])), ahora = Date.now(), lote = [];
+        for (const r of nuevas) {
+            const k = llaveDe(store, r), v = mapa.get(k);
+            if (!v || firmaDe(store, v) !== firmaDe(store, r)) lote.push({ clave: `ob:${store}|${k}`, c: store, id: k, data: r, borrado: false, mod: ahora });
+            mapa.delete(k);
+        }
+        for (const [k, v] of mapa) lote.push({ clave: `ob:${store}|${k}`, c: store, id: k, data: v, borrado: true, mod: ahora });
+        for (const o of lote) await rawPut("sync", o);
+        if (lote.length && typeof programarSync === "function") programarSync();
+    }
+    async function saveAll(storeName, dataArray) {
+        if (typeof sesion !== "undefined" && sesion && sesion.rol !== "admin" && SYNC_STORES.includes(storeName)) await registrarCambios(storeName, dataArray);
+        return saveAllRaw(storeName, dataArray);
     }
 
     async function getConfig(clave, defecto) {
@@ -615,7 +645,7 @@
 
     async function guardarProducto(prod) {
         let prods = await getAll("productos");
-        if (!prod.id) { prod.id = Date.now().toString(); prod.actual = parseFloat(prod.inicial); prods.push(prod); }
+        if (!prod.id) { prod.id = idUnico(); prod.actual = parseFloat(prod.inicial); prods.push(prod); }
         else { const idx = prods.findIndex(p => p.id === prod.id); if (idx !== -1) prods[idx] = { ...prod, actual: prods[idx].actual }; }
         await saveAll("productos", prods);
         await updateAllViews();
@@ -635,7 +665,7 @@
         await saveAll("productos", prods);
 
         const { fecha, hora } = fechaHoraActual();
-        const mov = { id: Date.now().toString(), productoId: prod.id, productoNombre: prod.nombre, unidad: prod.unidad, precio: prod.precio, tipo, cantidad, valorAntes: antes, valorDespues: despues, observaciones: obs || "", fecha, hora, ...quien() };
+        const mov = { id: idUnico(), productoId: prod.id, productoNombre: prod.nombre, unidad: prod.unidad, precio: prod.precio, tipo, cantidad, valorAntes: antes, valorDespues: despues, observaciones: obs || "", fecha, hora, ...quien() };
         let movs = await getAll("movimientos"); movs.push(mov);
         await saveAll("movimientos", movs);
         await updateAllViews();
@@ -658,7 +688,7 @@
             if (cantidad > disp + 0.005) throw new Error(`No puedes sacar ${fmtMoney(cantidad)}: en caja solo hay ${fmtMoney(Math.max(disp, 0))}.`);
         }
         const { fecha, hora } = fechaHoraActual();
-        const mov = { id: Date.now().toString(), tipo, cantidad, concepto: concepto.trim(), fecha, hora, ...quien() };
+        const mov = { id: idUnico(), tipo, cantidad, concepto: concepto.trim(), fecha, hora, ...quien() };
         let movs = await getAll("movDinero"); movs.push(mov);
         await saveAll("movDinero", movs);
         await updateAllViews();
@@ -773,7 +803,7 @@
             showConfirmModal("Cambio insuficiente", `En caja hay ${fmtMoney(efectivoPrevio)} y debes devolver ${fmtMoney(cambioPrevisto)}: faltan ${fmtMoney(faltante)}. ¿Registrar la venta de todos modos? Quedará marcada para que el jefe la pueda ver.`, () => procesarVenta(true));
             return;
         }
-        const ventaId = Date.now().toString();
+        const ventaId = idUnico();
         const cliente = document.getElementById("ventaCliente").value.trim();
         const { fecha, hora } = fechaHoraActual();
         const cambio = dineroRecibido - total;
@@ -861,279 +891,419 @@
         await saveAll(store, rows); await recalcularActuales(); await updateAllViews();
     };
 
-    // --- USUARIOS Y ROLES (datos locales en esta etapa; luego se sincronizan con Supabase) ---
+    // --- CONEXIÓN CON EL SERVIDOR, USUARIOS Y ROLES ---
+    // Dirección del servidor (Cloudflare Worker).
+    const API_URL = "https://control-ventas-api.gigapepe2000.workers.dev";
     const ROLES = {
         admin: { tabs: ["usuarios", "licencia", "import_export"], inicio: "usuarios" },
         vendedor: { tabs: ["venta", "caja", "movimiento", "productos", "import_export"], inicio: "venta" },
         jefe: { tabs: ["dashboard", "listados", "licencia", "import_export"], inicio: "dashboard" }
     };
-    let sesion = null, intentosFallidos = 0, bloqueadoHasta = 0;
-    const dirLeer = () => { try { return JSON.parse(localStorage.getItem("ventas_dir")) || { negocios: [], usuarios: [] }; } catch (e) { return { negocios: [], usuarios: [] }; } };
-    const dirGuardar = d => localStorage.setItem("ventas_dir", JSON.stringify(d));
-    const nuevoId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+    const $id = i => document.getElementById(i);
     const norm = t => String(t || "").trim().toLowerCase();
-    function generarCodigo(d) {
-        const al = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let c;
-        do { c = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => al[b % al.length]).join(""); } while (d.negocios.some(n => n.codigo === c));
-        return c;
+    const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { localStorage.setItem(k, JSON.stringify(v)); } };
+    let sesion = null, tokenActual = "", intentosFallidos = 0, bloqueadoHasta = 0;
+
+    const aHex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+    async function sha256hex(t) { return aHex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t))); }
+    // La contraseña nunca viaja: se transforma aquí (PBKDF2) y solo se envía el resultado.
+    async function derivarSecreto(clave, correo) {
+        if (!(window.crypto && crypto.subtle)) throw new Error("Este navegador no permite proteger la contraseña. Abre la herramienta desde la dirección https.");
+        const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(clave), "PBKDF2", false, ["deriveBits"]);
+        return aHex(await crypto.subtle.deriveBits({ name: "PBKDF2", salt: new TextEncoder().encode("ventas|" + norm(correo)), iterations: 120000, hash: "SHA-256" }, k, 256));
     }
-    function asegurarCodigos(d) { let cambio = false; d.negocios.forEach(n => { if (!n.codigo) { n.codigo = generarCodigo(d); cambio = true; } }); if (cambio) dirGuardar(d); }
-    window.cambiarNegocio = () => { localStorage.removeItem("ventas_negocio"); mostrarLogin(); };
     function quien() { return sesion ? { usuario: sesion.nombre, usuarioId: sesion.id, negocioId: sesion.negocioId || "" } : { usuario: "", usuarioId: "", negocioId: "" }; }
 
-    async function hashPin(pin, salt) {
-        if (!(window.crypto && crypto.subtle)) throw new Error("Este navegador no permite proteger el PIN. Abre la herramienta desde una dirección https.");
-        const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]);
-        const b = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: new TextEncoder().encode(salt), iterations: 120000, hash: "SHA-256" }, k, 256);
-        return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+    async function api(ruta, cuerpo, tok) {
+        const t = tok === undefined ? tokenActual : tok, ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(), 15000);
+        let r;
+        try {
+            r = await fetch(API_URL + ruta, { method: cuerpo === undefined ? "GET" : "POST", signal: ctrl.signal,
+                headers: Object.assign({ "Content-Type": "application/json" }, t ? { Authorization: "Bearer " + t } : {}),
+                body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) });
+        } catch (e) { clearTimeout(tm); throw Object.assign(new Error("Sin conexión con el servidor."), { red: true }); }
+        clearTimeout(tm);
+        let j = {}; try { j = await r.json(); } catch (e) {}
+        if (!r.ok) throw Object.assign(new Error(j.error || "Error del servidor."), { estado: r.status, datos: j });
+        if (j.ahora) relojAnclar(j.ahora);
+        return j;
     }
 
+    // ----- cuentas guardadas en el dispositivo (para entrar sin conexión) -----
+    const cuentasLeer = () => LS.get("ventas_cuentas", {});
+    async function guardarCuenta(correo, secreto, tok, perfil) {
+        const c = cuentasLeer(), salt = aHex(crypto.getRandomValues(new Uint8Array(16)));
+        c[correo] = { perfil, token: tok, salt, hash: await sha256hex(secreto + ":" + salt) };
+        LS.set("ventas_cuentas", c);
+    }
+    function negRecordado() {
+        const cod = localStorage.getItem("ventas_negocio"); if (!cod) return null;
+        const c = Object.values(cuentasLeer()).find(x => x.perfil.negocio && x.perfil.negocio.codigo === cod);
+        return c ? c.perfil.negocio : null;
+    }
+
+    // ----- pantalla de entrada -----
     function mostrarLogin(msg) {
-        const d = dirLeer(), hayAdmin = d.usuarios.some(u => u.rol === "admin"), box = document.getElementById("loginBox");
-        const campos = `<div class="campo"><label>Nombre</label><input type="text" id="lgNombre" autocomplete="off"></div><div class="campo"><label>Correo</label><input type="email" id="lgCorreo" autocomplete="off"></div><div class="campo"><label>PIN (mínimo 4 caracteres)</label><input type="password" id="lgPin" inputmode="numeric" autocomplete="off"></div><p id="lgMsg" class="small-text" style="color:#dc2626; font-weight:700;"></p>`;
-        asegurarCodigos(d);
-        const rec = d.negocios.find(n => n.id === localStorage.getItem("ventas_negocio"));
-        const bloqueNegocio = rec
+        const rec = negRecordado(), box = $id("loginBox");
+        const bloque = rec
             ? `<div class="campo"><label>Negocio</label><div style="font-weight:800;">🏪 ${escapeHtml(rec.nombre)}</div><button type="button" class="small-btn secondary" style="margin-top:0.4rem;" onclick="cambiarNegocio()">Cambiar de negocio</button></div>`
             : `<div class="campo"><label>Código del negocio (vacío si eres administrador)</label><input type="text" id="lgCodigo" autocapitalize="characters" autocomplete="off" maxlength="12"></div>`;
-        box.innerHTML = hayAdmin
-            ? `<div class="card"><h2>🧾 Sistema de Ventas</h2>${bloqueNegocio}${campos}<button type="button" class="primary" onclick="entrar()">Entrar</button></div>`
-            : `<div class="card"><h2>Configuración inicial</h2><p class="small-text">Crea al administrador: es el único que podrá crear negocios y usuarios.</p>${campos}<button type="button" class="success" onclick="crearAdmin()">Crear administrador</button></div>`;
-        document.getElementById("loginScreen").classList.add("active");
-        if (msg) document.getElementById("lgMsg").textContent = msg;
+        box.innerHTML = `<div class="card"><h2>🧾 Sistema de Ventas</h2>${bloque}<div class="campo"><label>Nombre</label><input type="text" id="lgNombre" autocomplete="off"></div><div class="campo"><label>Correo</label><input type="email" id="lgCorreo" autocomplete="off"></div><div class="campo"><label>Contraseña</label><input type="password" id="lgClave" autocomplete="current-password"></div><p id="lgMsg" class="small-text" style="color:#dc2626; font-weight:700;"></p><button type="button" class="primary" onclick="entrar()">Entrar</button></div>`;
+        $id("loginScreen").classList.add("active");
+        if (msg) errLogin(msg);
+        comprobarServidor();
     }
-    function leerCamposLogin() { return { nombre: document.getElementById("lgNombre").value.trim(), correo: norm(document.getElementById("lgCorreo").value), pin: document.getElementById("lgPin").value }; }
-    function errLogin(t) { document.getElementById("lgMsg").textContent = t; }
-
+    function errLogin(t) { const e = $id("lgMsg"); if (e) e.textContent = t; }
+    window.cambiarNegocio = () => { localStorage.removeItem("ventas_negocio"); mostrarLogin(); };
+    async function comprobarServidor() {
+        if (API_URL.includes("TU-SUBDOMINIO")) return errLogin("Falta configurar la dirección del servidor.");
+        try { const d = await api("/api/diagnostico", undefined, ""); if (d.administrador_creado === false) mostrarSetup(); } catch (e) {}
+    }
+    function mostrarSetup() {
+        $id("loginBox").innerHTML = `<div class="card"><h2>Primer uso</h2><p class="small-text">Crea al administrador. Necesitas la clave de instalación que guardaste en Cloudflare (SETUP_KEY).</p><div class="campo"><label>Clave de instalación</label><input type="password" id="stClave" autocomplete="off"></div><div class="campo"><label>Nombre</label><input type="text" id="stNombre" autocomplete="off"></div><div class="campo"><label>Correo</label><input type="email" id="stCorreo" autocomplete="off"></div><div class="campo"><label>Contraseña (mínimo 8 caracteres)</label><input type="password" id="stPass" autocomplete="new-password"></div><p id="lgMsg" class="small-text" style="color:#dc2626; font-weight:700;"></p><button type="button" class="success" onclick="crearAdmin()">Crear administrador</button></div>`;
+    }
     window.crearAdmin = async () => {
-        const c = leerCamposLogin();
-        if (!c.nombre || !/^\S+@\S+\.\S+$/.test(c.correo)) return errLogin("Escribe un nombre y un correo válido.");
-        if (c.pin.length < 4) return errLogin("El PIN debe tener al menos 4 caracteres.");
-        try {
-            const salt = nuevoId(), d = dirLeer();
-            const u = { id: nuevoId(), negocioId: "", nombre: c.nombre, correo: c.correo, rol: "admin", salt, hash: await hashPin(c.pin, salt), activo: true };
-            d.usuarios.push(u); dirGuardar(d); iniciarSesion(u);
-        } catch (e) { errLogin(e.message); }
+        const clave = $id("stClave").value, nombre = $id("stNombre").value.trim(), correo = norm($id("stCorreo").value), pass = $id("stPass").value;
+        if (!clave || !nombre || !/^\S+@\S+\.\S+$/.test(correo)) return errLogin("Completa todos los campos con un correo válido.");
+        if (pass.length < 8) return errLogin("La contraseña debe tener al menos 8 caracteres.");
+        try { await api("/api/inicializar", { clave, nombre, correo, secreto: await derivarSecreto(pass, correo) }, ""); mostrarLogin("Administrador creado. Ahora entra con tu correo y contraseña."); }
+        catch (e) { errLogin(e.message); }
     };
+
     window.entrar = async () => {
         if (Date.now() < bloqueadoHasta) return errLogin(`Demasiados intentos. Espera ${Math.ceil((bloqueadoHasta - Date.now()) / 1000)} s.`);
-        const c = leerCamposLogin(), d = dirLeer();
-        const rec = d.negocios.find(n => n.id === localStorage.getItem("ventas_negocio"));
-        const cod = document.getElementById("lgCodigo") ? document.getElementById("lgCodigo").value.trim().toUpperCase() : "";
-        const nb = rec || d.negocios.find(n => cod && n.codigo === cod);
-        const neg = rec ? rec.id : (cod ? (nb ? nb.id : "__ninguno__") : "");
-        const u = d.usuarios.find(x => (x.negocioId || "") === neg && norm(x.nombre) === norm(c.nombre) && norm(x.correo) === c.correo && x.activo !== false);
+        const rec = negRecordado(), codigo = rec ? rec.codigo : ($id("lgCodigo") ? $id("lgCodigo").value.trim().toUpperCase() : "");
+        const nombre = $id("lgNombre").value.trim(), correo = norm($id("lgCorreo").value), clave = $id("lgClave").value;
+        if (!nombre || !/^\S+@\S+\.\S+$/.test(correo) || clave.length < 8) return errLogin("Completa nombre, correo y contraseña (mínimo 8 caracteres).");
+        errLogin("Comprobando…");
+        let secreto;
+        try { secreto = await derivarSecreto(clave, correo); } catch (e) { return errLogin(e.message); }
         try {
-            if (u && await hashPin(c.pin, u.salt) === u.hash) { intentosFallidos = 0; if (neg) localStorage.setItem("ventas_negocio", neg); return await entrarConLicencia(u); }
-        } catch (e) { return errLogin(e.message); }
-        if (++intentosFallidos >= 5) { bloqueadoHasta = Date.now() + 30000; intentosFallidos = 0; }
-        errLogin("Código, nombre, correo o PIN incorrectos.");
+            const r = await api("/api/login", { codigo, nombre, correo, secreto }, "");
+            await guardarCuenta(correo, secreto, r.token, r.perfil);
+            if (r.perfil.negocio) localStorage.setItem("ventas_negocio", r.perfil.negocio.codigo);
+            intentosFallidos = 0;
+            return await entrarConLicencia(r.perfil, r.token);
+        } catch (e) {
+            if (e.red) return entrarSinConexion(correo, secreto, nombre, codigo);
+            if (e.estado === 401 && ++intentosFallidos >= 5) { bloqueadoHasta = Date.now() + 30000; intentosFallidos = 0; }
+            errLogin(e.message);
+        }
     };
-    function iniciarSesion(u) {
-        const n = dirLeer().negocios.find(x => x.id === u.negocioId);
-        sesion = { id: u.id, nombre: u.nombre, rol: u.rol, negocioId: u.negocioId || "", negocioNombre: n ? n.nombre : "Administración" };
-        localStorage.setItem("ventas_sesion", JSON.stringify({ uid: u.id, hasta: Date.now() + 12 * 3600 * 1000 }));
-        document.getElementById("loginScreen").classList.remove("active");
-        aplicarRol();
+    async function entrarSinConexion(correo, secreto, nombre, codigo) {
+        const c = cuentasLeer()[correo];
+        if (!c) return errLogin("Sin conexión con el servidor. La primera vez en este dispositivo hace falta internet.");
+        const ok = c.hash === await sha256hex(secreto + ":" + c.salt) && norm(c.perfil.nombre) === norm(nombre)
+            && (c.perfil.rol === "admin" ? !codigo : norm(codigo) === norm(c.perfil.negocio.codigo));
+        if (!ok) { if (++intentosFallidos >= 5) { bloqueadoHasta = Date.now() + 30000; intentosFallidos = 0; } return errLogin("Código, nombre, correo o contraseña incorrectos."); }
+        intentosFallidos = 0;
+        await entrarConLicencia(c.perfil, c.token);
     }
-    window.salir = () => { localStorage.removeItem("ventas_sesion"); location.reload(); };
+    async function entrarConLicencia(perfil, tok) {
+        try {
+            if (perfil.rol !== "admin") {
+                if (perfil.negocio.lic_hasta) licSrvGuardar(perfil.negocio.id, perfil.negocio.lic_hasta);
+                const st = await estadoLicencia(perfil.negocio);
+                if (!licenciaPermite(st)) return mostrarBloqueoLicencia(perfil, tok, st);
+            }
+            await iniciarSesion(perfil, tok);
+        } catch (e) { mostrarLogin("No se pudo entrar: " + e.message); }
+    }
+    async function iniciarSesion(perfil, tok) {
+        sesion = { id: perfil.id, nombre: perfil.nombre, correo: perfil.correo, rol: perfil.rol, perfil,
+            negocioId: perfil.negocio ? perfil.negocio.id : "", negocioNombre: perfil.negocio ? perfil.negocio.nombre : "Administración",
+            negocio: perfil.negocio };
+        tokenActual = tok;
+        if (perfil.rol !== "admin" && !(await prepararDatosLocales())) { sesion = null; tokenActual = ""; return; }
+        LS.set("ventas_sesion", { correo: perfil.correo, hasta: Date.now() + 12 * 3600 * 1000 });
+        $id("loginScreen").classList.remove("active");
+        aplicarRol();
+        if (perfil.rol !== "admin") { await sincronizar().catch(() => {}); iniciarSync(); }
+        refrescarPerfil();
+    }
+    function cerrarSesionLocal() { localStorage.removeItem("ventas_sesion"); location.reload(); }
+    window.salir = async () => {
+        try { if (sesion && sesion.rol !== "admin") await Promise.race([sincronizar(), new Promise(r => setTimeout(r, 4000))]); } catch (e) {}
+        cerrarSesionLocal();
+    };
+    async function refrescarPerfil() {
+        try {
+            const r = await api("/api/yo"), c = cuentasLeer();
+            if (c[sesion.correo]) { c[sesion.correo].perfil = r.perfil; LS.set("ventas_cuentas", c); }
+            if (r.perfil.negocio) { licSrvGuardar(r.perfil.negocio.id, r.perfil.negocio.lic_hasta || ""); sesion.negocio = r.perfil.negocio; }
+            if (r.perfil.rol !== sesion.rol) { alert("Tu rol cambió. Vuelve a entrar."); cerrarSesionLocal(); }
+        } catch (e) { if (e.estado === 401) { alert("Tu usuario fue desactivado o la sesión venció. Vuelve a entrar con conexión."); cerrarSesionLocal(); } }
+    }
     function aplicarRol() {
         const r = ROLES[sesion.rol];
-        document.getElementById("userBadge").textContent = `👤 ${sesion.nombre} · ${sesion.rol} · ${sesion.negocioNombre}`;
+        $id("userBadge").textContent = `👤 ${sesion.nombre} · ${sesion.rol} · ${sesion.negocioNombre}`;
         document.querySelectorAll(".tab-btn").forEach(b => { b.style.display = r.tabs.includes(b.dataset.tab) ? "" : "none"; b.classList.toggle("active", b.dataset.tab === r.inicio); });
         document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === r.inicio));
         const soloAdmin = sesion.rol === "admin" ? "" : "none";
-        ["btnReiniciarSistema", "eliminarTodosProductos"].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = soloAdmin; });
+        ["btnReiniciarSistema", "eliminarTodosProductos"].forEach(id => { const el = $id(id); if (el) el.style.display = soloAdmin; });
         if (sesion.rol === "admin") renderUsuarios();
         if (sesion.rol !== "vendedor") renderLicencia();
         refrescarAvisoLicencia();
+        indicarSync();
+        if (typeof updateAllViews === "function") updateAllViews().catch(() => {});
     }
     async function arrancarSesion() {
-        try {
-            const g = JSON.parse(localStorage.getItem("ventas_sesion") || "null");
-            if (g && g.hasta > Date.now()) { const u = dirLeer().usuarios.find(x => x.id === g.uid && x.activo !== false); if (u) return entrarConLicencia(u); }
-        } catch (e) { return mostrarLogin(e.message); }
+        const g = LS.get("ventas_sesion", null);
+        if (g && g.hasta > Date.now()) { const c = cuentasLeer()[g.correo]; if (c) return entrarConLicencia(c.perfil, c.token); }
         mostrarLogin();
     }
     document.addEventListener("DOMContentLoaded", () => {
-        document.getElementById("loginBox").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName !== "TEXTAREA") { const b = e.currentTarget.querySelector("button"); if (b) b.click(); } });
+        $id("loginBox").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName !== "TEXTAREA") { const b = e.currentTarget.querySelector("button"); if (b) b.click(); } });
         arrancarSesion();
     });
 
-    // Administración de negocios y usuarios
-    function renderUsuarios() {
-        const d = dirLeer(); asegurarCodigos(d);
-        document.getElementById("usNegocio").innerHTML = d.negocios.map(n => `<option value="${n.id}">${escapeHtml(n.nombre)}</option>`).join("");
-        document.getElementById("usuariosLista").innerHTML = d.negocios.length ? d.negocios.map(n => {
-            const us = d.usuarios.filter(u => u.negocioId === n.id);
-            return `<div class="card"><div class="flex-row"><h3 style="margin:0;">🏪 ${escapeHtml(n.nombre)} <span class="small-text">· Código de acceso: <b style="letter-spacing:0.08em; color:var(--color-text);">${n.codigo}</b></span></h3><button type="button" class="small-btn danger" onclick="eliminarNegocio('${n.id}')">🗑️ Negocio</button></div><table><thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th></th></tr></thead><tbody>${us.map(u => `<tr><td>${escapeHtml(u.nombre)}</td><td>${escapeHtml(u.correo)}</td><td>${u.rol}</td><td><button type="button" class="small-btn secondary" title="Cambiar PIN" onclick="cambiarPinUsuario('${u.id}')">🔑</button> <button type="button" class="small-btn danger" onclick="eliminarUsuario('${u.id}')">🗑️</button></td></tr>`).join("") || `<tr><td colspan="4">Sin usuarios</td></tr>`}</tbody></table></div>`;
+    // ----- datos locales: un dispositivo guarda los datos de UN negocio -----
+    async function prepararDatosLocales() {
+        const dueno = await syncGet("negocio"), cols = ["productos", "movimientos", "ventas", "movDinero"];
+        if (dueno === sesion.negocioId) return true;
+        const pend = (await outboxLista()).length;
+        const hayDatos = (await Promise.all(cols.map(getAll))).some(a => a.length);
+        if (dueno && pend > 0) { mostrarLogin(`Este dispositivo tiene ${pend} operaciones sin enviar de otro negocio. Conéctalo a internet con ese negocio para sincronizarlas antes de cambiar.`); return false; }
+        if (!dueno && hayDatos) {
+            if (confirm("Hay datos guardados en este dispositivo de antes de conectar con el servidor.\n\nAceptar = subirlos a este negocio.\nCancelar = borrarlos y empezar limpio.")) await encolarTodo();
+            else await borrarDatosLocales();
+        } else if (dueno) await borrarDatosLocales();
+        await syncSet("negocio", sesion.negocioId);
+        return true;
+    }
+    async function borrarDatosLocales() {
+        for (const s of SYNC_STORES) await rawClear(s);
+        await rawClear("sync");
+    }
+    async function encolarTodo() {
+        const ahora = Date.now();
+        for (const s of SYNC_STORES) for (const r of await getAll(s)) { const k = llaveDe(s, r); await rawPut("sync", { clave: `ob:${s}|${k}`, c: s, id: k, data: r, borrado: false, mod: ahora }); }
+    }
+
+    // ----- sincronización -----
+    const SYNC = { corriendo: false, ultimo: "", error: "", red: true, timer: null, debounce: null, iniciada: false };
+    async function outboxLista() { return (await getAll("sync")).filter(r => r.clave.startsWith("ob:")); }
+    async function indicarSync() {
+        const el = $id("estadoSync"), bt = $id("btnSync"); if (!el) return;
+        if (!sesion || sesion.rol === "admin") { el.style.display = "none"; bt.style.display = "none"; return; }
+        el.style.display = ""; bt.style.display = "";
+        const n = (await outboxLista()).length;
+        let t = SYNC.corriendo ? "🔄 Sincronizando…" : SYNC.error ? "⚠️ " + SYNC.error : !SYNC.red ? "📴 Sin conexión" : SYNC.ultimo ? "✅ Sincronizado " + SYNC.ultimo : "⏳ Pendiente";
+        if (n) t += ` · ${n} por enviar`;
+        el.textContent = t;
+    }
+    function programarSync() { clearTimeout(SYNC.debounce); SYNC.debounce = setTimeout(() => sincronizar().catch(() => {}), 3000); indicarSync(); }
+    function iniciarSync() {
+        if (SYNC.iniciada) return; SYNC.iniciada = true;
+        const cada = sesion.rol === "jefe" ? 60000 : 120000;
+        setInterval(() => { if (document.visibilityState !== "hidden") sincronizar().catch(() => {}); }, cada);
+        window.addEventListener("online", () => sincronizar().catch(() => {}));
+        document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sincronizar().catch(() => {}); });
+    }
+    async function enviarLicenciaPendiente() {
+        const cod = LS.get("ventas_lic", {})[sesion.negocioId]; if (!cod) return;
+        const l = await leerLicencia(cod); if (!l.ok) return;
+        const srv = LS.get("ventas_licsrv", {})[sesion.negocioId] || "";
+        if (srv >= l.d.v) return;
+        try { await api("/api/licencia", { codigo: cod }, ""); licSrvGuardar(sesion.negocioId, l.d.v); } catch (e) { if (e.estado === 409) licSrvGuardar(sesion.negocioId, l.d.v); }
+    }
+    async function sincronizar() {
+        if (!sesion || sesion.rol === "admin" || SYNC.corriendo) return;
+        SYNC.corriendo = true; indicarSync();
+        try {
+            await enviarLicenciaPendiente();
+            let vueltas = 0, hayMas;
+            do {
+                const todos = await outboxLista(), lote = todos.slice(0, 200), cursor = (await syncGet("cursor")) || 0;
+                const r = await api("/api/sync", { push: lote.map(o => ({ c: o.c, id: o.id, data: o.data, borrado: o.borrado, mod: o.mod })), desde: cursor });
+                for (const o of lote) { const act = await rawGet("sync", o.clave); if (act && act.mod === o.mod) await rawDelete("sync", o.clave); }
+                const cambio = await aplicarRemotos(r.registros);
+                await syncSet("cursor", r.siguiente);
+                if (r.lic_hasta) licSrvGuardar(sesion.negocioId, r.lic_hasta);
+                if (cambio) { await recalcularActuales(); await updateAllViews(); }
+                hayMas = r.hayMas || todos.length > 200;
+            } while (hayMas && ++vueltas < 30);
+            const d = new Date(); SYNC.ultimo = d.toTimeString().slice(0, 5); SYNC.error = ""; SYNC.red = true;
+        } catch (e) {
+            if (e.red) SYNC.red = false;
+            else if (e.estado === 402) { SYNC.error = "licencia no vigente"; licSrvGuardar(sesion.negocioId, (e.datos.licencia && e.datos.licencia.hasta) || ""); refrescarAvisoLicencia(); }
+            else if (e.estado === 401) SYNC.error = "sesión vencida: cierra sesión y entra con conexión";
+            else SYNC.error = e.message;
+        } finally { SYNC.corriendo = false; indicarSync(); }
+    }
+    window.sincronizar = sincronizar;
+    async function aplicarRemotos(regs) {
+        let cambios = false;
+        const pend = new Map((await outboxLista()).map(r => [r.clave, r]));
+        for (const r of regs) {
+            const ck = `ob:${r.c}|${r.id}`, p = pend.get(ck);
+            if (p && p.mod > r.mod) continue;
+            if (p) await rawDelete("sync", ck);
+            const key = r.c === "caja" ? Number(r.id) : r.id;
+            if (r.borrado) await rawDelete(r.c, key); else await rawPut(r.c, r.data);
+            cambios = true;
+        }
+        return cambios;
+    }
+
+    // ----- administración (solo administrador, requiere conexión) -----
+    let usuariosCache = [];
+    async function renderUsuarios() {
+        const cont = $id("usuariosLista");
+        cont.innerHTML = `<div class="card"><p class="small-text">Cargando…</p></div>`;
+        let d;
+        try { d = await api("/api/admin/estado"); } catch (e) { cont.innerHTML = `<div class="card"><p style="color:#b91c1c; font-weight:700;">${escapeHtml(e.message)}</p><div class="grid-buttons"><button type="button" class="secondary" onclick="renderUsuarios()">Reintentar</button></div></div>`; return; }
+        usuariosCache = d.usuarios;
+        $id("usNegocio").innerHTML = d.negocios.filter(n => n.activo).map(n => `<option value="${n.id}">${escapeHtml(n.nombre)}</option>`).join("");
+        cont.innerHTML = d.negocios.length ? d.negocios.map(n => {
+            const us = d.usuarios.filter(u => u.negocio_id === n.id);
+            const lic = n.lic_hasta ? (n.lic_vigente ? `✅ Licencia hasta ${fmtFecha(n.lic_hasta)}` : `⛔ Vencida el ${fmtFecha(n.lic_hasta)}`) : "⛔ Sin licencia";
+            return `<div class="card"><div class="flex-row"><h3 style="margin:0;">🏪 ${escapeHtml(n.nombre)}${n.activo ? "" : " (desactivado)"}</h3><button type="button" class="small-btn secondary" onclick="negocioActivo('${n.id}', ${n.activo ? "false" : "true"})">${n.activo ? "⏸ Desactivar" : "▶ Activar"}</button></div><p class="small-text">Código de acceso: <b style="letter-spacing:0.08em; color:var(--color-text);">${n.codigo}</b> · ${lic}</p><table><thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th></th></tr></thead><tbody>${us.map(u => `<tr${u.activo ? "" : ' class="anulada"'}><td>${escapeHtml(u.nombre)}</td><td>${escapeHtml(u.correo)}</td><td>${u.rol}</td><td><button type="button" class="small-btn secondary" title="Cambiar contraseña" onclick="cambiarClaveUsuario('${u.id}')">🔑</button> <button type="button" class="small-btn secondary" title="${u.activo ? "Desactivar" : "Activar"}" onclick="usuarioActivo('${u.id}', ${u.activo ? "false" : "true"})">${u.activo ? "⏸" : "▶"}</button></td></tr>`).join("") || `<tr><td colspan="4">Sin usuarios</td></tr>`}</tbody></table></div>`;
         }).join("") : `<div class="card"><p class="small-text">Aún no hay negocios. Crea el primero arriba.</p></div>`;
     }
-    window.agregarNegocio = () => {
-        const nombre = document.getElementById("nuevoNegocio").value.trim(), d = dirLeer();
-        if (!nombre) return alert("Escribe el nombre del negocio.");
-        if (d.negocios.some(n => norm(n.nombre) === norm(nombre))) return alert("Ya existe un negocio con ese nombre.");
-        d.negocios.push({ id: nuevoId(), nombre, codigo: generarCodigo(d) }); dirGuardar(d);
-        document.getElementById("nuevoNegocio").value = ""; renderUsuarios();
+    window.renderUsuarios = renderUsuarios;
+    async function accionAdmin(ruta, cuerpo, ok) { try { await api(ruta, cuerpo); if (ok) ok(); await renderUsuarios(); } catch (e) { alert(e.message); } }
+    window.agregarNegocio = async () => {
+        const nombre = $id("nuevoNegocio").value.trim(); if (!nombre) return alert("Escribe el nombre del negocio.");
+        await accionAdmin("/api/admin/negocio", { nombre }, () => { $id("nuevoNegocio").value = ""; });
     };
     window.agregarUsuario = async () => {
-        const d = dirLeer(), negocioId = document.getElementById("usNegocio").value, rol = document.getElementById("usRol").value;
-        const nombre = document.getElementById("usNombre").value.trim(), correo = norm(document.getElementById("usCorreo").value), pin = document.getElementById("usPin").value;
-        if (!negocioId) return alert("Primero crea un negocio.");
+        const negocio_id = $id("usNegocio").value, rol = $id("usRol").value, nombre = $id("usNombre").value.trim(), correo = norm($id("usCorreo").value), pass = $id("usPin").value;
+        if (!negocio_id) return alert("Primero crea un negocio.");
         if (!nombre || !/^\S+@\S+\.\S+$/.test(correo)) return alert("Escribe un nombre y un correo válido.");
-        if (pin.length < 4) return alert("El PIN debe tener al menos 4 caracteres.");
-        if (d.usuarios.some(u => u.negocioId === negocioId && norm(u.nombre) === norm(nombre) && norm(u.correo) === correo)) return alert("Ese usuario ya existe en el negocio.");
-        try {
-            const salt = nuevoId();
-            d.usuarios.push({ id: nuevoId(), negocioId, nombre, correo, rol, salt, hash: await hashPin(pin, salt), activo: true });
-            dirGuardar(d);
-            ["usNombre", "usCorreo", "usPin"].forEach(i => document.getElementById(i).value = ""); renderUsuarios();
-        } catch (e) { alert(e.message); }
+        if (pass.length < 8) return alert("La contraseña debe tener al menos 8 caracteres.");
+        try { await accionAdmin("/api/admin/usuario", { negocio_id, rol, nombre, correo, secreto: await derivarSecreto(pass, correo) }, () => { ["usNombre", "usCorreo", "usPin"].forEach(i => $id(i).value = ""); }); } catch (e) { alert(e.message); }
     };
-    window.cambiarPinUsuario = async (id) => {
-        const d = dirLeer(), u = d.usuarios.find(x => x.id === id); if (!u) return;
-        const pin = prompt(`Nuevo PIN para ${u.nombre} (mínimo 4 caracteres):`);
-        if (pin === null) return;
-        if (pin.length < 4) return alert("El PIN debe tener al menos 4 caracteres.");
-        try { u.salt = nuevoId(); u.hash = await hashPin(pin, u.salt); dirGuardar(d); alert("PIN actualizado."); } catch (e) { alert(e.message); }
+    window.cambiarClaveUsuario = async (id) => {
+        const u = usuariosCache.find(x => x.id === id); if (!u) return;
+        const pass = prompt(`Nueva contraseña para ${u.nombre} (mínimo 8 caracteres):`);
+        if (pass === null) return;
+        if (pass.length < 8) return alert("La contraseña debe tener al menos 8 caracteres.");
+        try { await api("/api/admin/usuario/clave", { id, secreto: await derivarSecreto(pass, u.correo) }); alert("Contraseña actualizada."); } catch (e) { alert(e.message); }
     };
-    window.eliminarUsuario = (id) => showConfirmModal("Eliminar usuario", "El usuario ya no podrá entrar. Sus operaciones anteriores conservan su nombre. ¿Continuar?", () => {
-        const d = dirLeer(); d.usuarios = d.usuarios.filter(u => u.id !== id); dirGuardar(d); renderUsuarios();
-    });
-    window.eliminarNegocio = (id) => showConfirmModal("Eliminar negocio", "Se eliminarán el negocio y todos sus usuarios. ¿Continuar?", () => {
-        const d = dirLeer(); d.negocios = d.negocios.filter(n => n.id !== id); d.usuarios = d.usuarios.filter(u => u.negocioId !== id); dirGuardar(d); renderUsuarios();
-    });
+    window.usuarioActivo = (id, activo) => accionAdmin("/api/admin/usuario/activo", { id, activo });
+    window.negocioActivo = (id, activo) => accionAdmin("/api/admin/negocio/activo", { id, activo });
 
     // --- LICENCIAS (código firmado; el generador y la clave privada son solo del administrador) ---
-    // Pega aquí la clave PÚBLICA creada con GeneradorLicencias.html. Mientras sea null, las licencias no bloquean a nadie.
+    // Clave PÚBLICA para comprobar licencias. La privada solo la tiene el administrador.
     const LICENCIA_CLAVE_PUBLICA = {"kty":"EC","crv":"P-256","x":"f6DiLGLBzTVyy93B_b4ykugYapVKWK6fiQmKPlKim14","y":"9N9lCNSKHnjK6SF0iqlAzHMq6gms0YELTU0qUlYkrAY"};
     let _clavePub = null;
     const bytesDeB64u = t => { t = t.replace(/-/g, "+").replace(/_/g, "/"); while (t.length % 4) t += "="; return Uint8Array.from(atob(t), c => c.charCodeAt(0)); };
     const fechaISO = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
     const fmtFecha = iso => iso ? iso.split("-").reverse().join("/") : "-";
     const difDias = (a, b) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 86400000);
-    const licenciasLeer = () => { try { return JSON.parse(localStorage.getItem("ventas_lic")) || {}; } catch (e) { return {}; } };
+    function licSrvGuardar(id, hasta) { const m = LS.get("ventas_licsrv", {}); m[id] = hasta || ""; LS.set("ventas_licsrv", m); }
 
     async function leerLicencia(cod) {
-        if (!LICENCIA_CLAVE_PUBLICA) return { ok: false, error: "Las licencias no están configuradas en esta versión." };
         const p = String(cod || "").replace(/\s+/g, "").split(".");
         if (p.length !== 3 || p[0] !== "LIC1") return { ok: false, error: "El código no tiene el formato correcto." };
         try {
             if (!_clavePub) _clavePub = await crypto.subtle.importKey("jwk", LICENCIA_CLAVE_PUBLICA, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
             const auténtico = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, _clavePub, bytesDeB64u(p[2]), new TextEncoder().encode(p[0] + "." + p[1]));
             if (!auténtico) return { ok: false, error: "El código no es auténtico." };
-            const d = JSON.parse(new TextDecoder().decode(bytesDeB64u(p[1])));
-            const f = /^\d{4}-\d{2}-\d{2}$/;
+            const d = JSON.parse(new TextDecoder().decode(bytesDeB64u(p[1]))), f = /^\d{4}-\d{2}-\d{2}$/;
             if (!d.c || !d.i || !f.test(d.e) || !f.test(d.v) || d.v < d.e) return { ok: false, error: "El código está incompleto." };
             return { ok: true, d };
         } catch (e) { return { ok: false, error: "No se pudo leer el código." }; }
     }
 
     // Reloj protegido: la "fecha efectiva" nunca retrocede, aunque se cambie la fecha del dispositivo.
-    const relojLeer = () => { try { return JSON.parse(localStorage.getItem("ventas_reloj")) || {}; } catch (e) { return {}; } };
+    const relojLeer = () => LS.get("ventas_reloj", {});
     function relojEstado() { const r = relojLeer(), ahora = Date.now(), visto = r.visto || 0; return { atrasado: ahora < visto - 86400000, efectivo: Math.max(ahora, visto), dias: r.dias || 0 }; }
-    function relojMarcar(extraMs) {
-        const r = relojLeer(), ahora = Date.now(), visto = Math.max(r.visto || 0, extraMs || 0);
+    function relojMarcar() {
+        const r = relojLeer(), ahora = Date.now(), visto = r.visto || 0;
         if (ahora < visto - 86400000) return;
         const nuevo = Math.max(ahora, visto), dia = fechaISO(nuevo);
         if (r.dia !== dia) { r.dias = (r.dias || 0) + 1; r.dia = dia; }
-        r.visto = nuevo; localStorage.setItem("ventas_reloj", JSON.stringify(r));
+        r.visto = nuevo; LS.set("ventas_reloj", r);
     }
+    function relojAnclar(ms) { const r = relojLeer(); if (ms > (r.visto || 0)) { r.visto = ms; LS.set("ventas_reloj", r); } }   // la hora del servidor es la referencia fuerte
     async function relojDesdeOperaciones() {
         let max = 0;
         for (const st of ["ventas", "movimientos", "movDinero"]) for (const o of await getAll(st)) { const t = Date.parse(`${o.fecha}T${o.hora}`); if (t > max) max = t; }
-        const r = relojLeer(); if (max > (r.visto || 0)) { r.visto = max; localStorage.setItem("ventas_reloj", JSON.stringify(r)); }
+        const r = relojLeer(); if (max > (r.visto || 0)) { r.visto = max; LS.set("ventas_reloj", r); }
     }
 
     async function estadoLicencia(neg) {
-        if (!LICENCIA_CLAVE_PUBLICA) return { estado: "sinConfigurar" };
         await relojDesdeOperaciones();
-        const rel = relojEstado();
-        if (rel.atrasado) return { estado: "relojAtrasado" };
+        if (relojEstado().atrasado) return { estado: "relojAtrasado" };
         relojMarcar();
-        const cod = licenciasLeer()[neg.id];
-        if (!cod) return { estado: "sinLicencia" };
-        const l = await leerLicencia(cod);
-        if (!l.ok || l.d.c !== neg.codigo) return { estado: "invalida" };
-        const dias = difDias(fechaISO(relojEstado().efectivo), l.d.v);
-        if (dias < 0) return { estado: "vencida", d: l.d, dias };
-        return { estado: dias <= 7 ? "porVencer" : "valida", d: l.d, dias };
+        let hasta = LS.get("ventas_licsrv", {})[neg.id] || "", d = null;
+        const cod = LS.get("ventas_lic", {})[neg.id];
+        if (cod) { const l = await leerLicencia(cod); if (l.ok && l.d.c === neg.codigo && l.d.v > hasta) { hasta = l.d.v; d = l.d; } }
+        if (!hasta) return { estado: "sinLicencia" };
+        const dias = difDias(fechaISO(relojEstado().efectivo), hasta), info = d || { v: hasta };
+        if (dias < 0) return { estado: "vencida", d: info, dias };
+        return { estado: dias <= 7 ? "porVencer" : "valida", d: info, dias };
     }
-    const licenciaPermite = st => ["valida", "porVencer", "sinConfigurar"].includes(st.estado);
+    const licenciaPermite = st => ["valida", "porVencer"].includes(st.estado);
 
-    async function activarLicencia(cod, negObjetivo) {
+    // Activa un código: lo valida el servidor (si hay conexión) y también aquí con la clave pública.
+    async function activarCodigo(cod, neg) {
         const l = await leerLicencia(cod);
         if (!l.ok) return l;
-        const d = dirLeer(), neg = d.negocios.find(n => n.codigo === l.d.c);
-        if (!neg) return { ok: false, error: "Este código no corresponde a ningún negocio de este dispositivo." };
-        if (negObjetivo && neg.id !== negObjetivo.id) return { ok: false, error: "Este código es de otro negocio." };
-        const lics = licenciasLeer(), actual = lics[neg.id] ? await leerLicencia(lics[neg.id]) : null;
-        if (actual && actual.ok) {
-            if (actual.d.i === l.d.i) return { ok: false, error: "Esta licencia ya está activada." };
-            if (l.d.e < actual.d.e) return { ok: false, error: "Este código es más antiguo que la licencia actual." };
+        if (neg && l.d.c !== neg.codigo) return { ok: false, error: "Este código es de otro negocio." };
+        try {
+            const r = await api("/api/licencia", { codigo: cod }, "");
+            if (neg) { licSrvGuardar(neg.id, r.hasta); }
+            relojReiniciar();
+            return { ok: true, d: l.d, nombre: r.negocio };
+        } catch (e) {
+            if (!e.red) return { ok: false, error: e.message };
+            if (!neg) return { ok: false, error: "Se necesita conexión para activar esta licencia." };
+            const m = LS.get("ventas_lic", {}); m[neg.id] = String(cod).replace(/\s+/g, ""); LS.set("ventas_lic", m);
+            relojReiniciar();
+            return { ok: true, d: l.d, nombre: neg.nombre, local: true };
         }
-        const hoy = fechaISO(Date.now());
-        if (l.d.e > fechaISO(Date.now() + 86400000)) return { ok: false, error: "La licencia fue emitida con una fecha posterior a la de este dispositivo. Revisa la fecha y la hora." };
-        if (l.d.v < hoy) return { ok: false, error: "Esta licencia ya está vencida. Pide una nueva." };
-        lics[neg.id] = String(cod).replace(/\s+/g, ""); localStorage.setItem("ventas_lic", JSON.stringify(lics));
-        // Una licencia nueva y auténtica permite recuperar un reloj bloqueado por un cambio de fecha
-        const r = relojLeer(); r.visto = Date.now(); localStorage.setItem("ventas_reloj", JSON.stringify(r));
-        return { ok: true, d: l.d, neg };
     }
+    function relojReiniciar() { const r = relojLeer(); r.visto = Date.now(); LS.set("ventas_reloj", r); }   // una licencia nueva y auténtica desbloquea un reloj atascado
 
     const MSG_LIC = {
         sinLicencia: "Este negocio todavía no tiene una licencia activa.",
         vencida: "La licencia de este negocio está vencida.",
-        invalida: "La licencia guardada no es válida para este negocio.",
         relojAtrasado: "La fecha del dispositivo es anterior a la última vez que se usó la herramienta. Corrige la fecha y la hora, o activa una licencia nueva."
     };
     let licPendiente = null;
-    function mostrarBloqueoLicencia(neg, st, u) {
-        licPendiente = { neg, u };
+    function mostrarBloqueoLicencia(perfil, tok, st) {
+        licPendiente = { perfil, tok };
         const venc = st.d ? ` Venció el ${fmtFecha(st.d.v)}.` : "";
-        document.getElementById("loginBox").innerHTML = `<div class="card" style="border:2px solid #fecaca;"><h2>🔒 Licencia no válida</h2><p>${MSG_LIC[st.estado] || "No se pudo comprobar la licencia."}${venc}</p><p class="small-text">Negocio: <b>${escapeHtml(neg.nombre)}</b>. Solicita una licencia nueva al administrador y pégala aquí.</p><div class="campo"><label>Código de licencia</label><textarea id="licBloqueoCodigo" rows="4" style="font-family:monospace; font-size:0.8rem;"></textarea></div><p id="lgMsg" class="small-text" style="color:#dc2626; font-weight:700;"></p><button type="button" class="primary" onclick="activarDesdeBloqueo()">Activar licencia</button><button type="button" class="secondary" style="margin-top:0.5rem;" onclick="mostrarLogin()">Volver</button></div>`;
-        document.getElementById("loginScreen").classList.add("active");
+        $id("loginBox").innerHTML = `<div class="card" style="border:2px solid #fecaca;"><h2>🔒 Licencia no válida</h2><p>${MSG_LIC[st.estado] || "No se pudo comprobar la licencia."}${venc}</p><p class="small-text">Negocio: <b>${escapeHtml(perfil.negocio.nombre)}</b>. Solicita una licencia nueva al administrador y pégala aquí.</p><div class="campo"><label>Código de licencia</label><textarea id="licBloqueoCodigo" rows="4" style="font-family:monospace; font-size:0.8rem;"></textarea></div><p id="lgMsg" class="small-text" style="color:#dc2626; font-weight:700;"></p><button type="button" class="primary" onclick="activarDesdeBloqueo()">Activar licencia</button><button type="button" class="secondary" style="margin-top:0.5rem;" onclick="cerrarSesionLocal()">Volver</button></div>`;
+        $id("loginScreen").classList.add("active");
     }
+    window.cerrarSesionLocal = cerrarSesionLocal;
     window.activarDesdeBloqueo = async () => {
-        const r = await activarLicencia(document.getElementById("licBloqueoCodigo").value, licPendiente.neg);
+        const r = await activarCodigo($id("licBloqueoCodigo").value, licPendiente.perfil.negocio);
         if (!r.ok) return errLogin(r.error);
-        await entrarConLicencia(licPendiente.u);
+        await entrarConLicencia(licPendiente.perfil, licPendiente.tok);
     };
-    async function entrarConLicencia(u) {
-        try {
-            if (u.rol !== "admin") {
-                const neg = dirLeer().negocios.find(n => n.id === u.negocioId), st = await estadoLicencia(neg);
-                if (!licenciaPermite(st)) return mostrarBloqueoLicencia(neg, st, u);
-            }
-            iniciarSesion(u);
-        } catch (e) { mostrarLogin("No se pudo comprobar la licencia: " + e.message); }
-    }
     async function refrescarAvisoLicencia() {
-        const el = document.getElementById("avisoLicencia");
+        const el = $id("avisoLicencia");
         if (!sesion || sesion.rol === "admin") { el.style.display = "none"; return; }
-        const st = await estadoLicencia(dirLeer().negocios.find(n => n.id === sesion.negocioId));
+        const st = await estadoLicencia(sesion.negocio);
         if (st.estado === "porVencer") { el.textContent = `⚠️ La licencia vence ${st.dias === 0 ? "hoy" : `en ${st.dias} día(s)`} (${fmtFecha(st.d.v)}). Pide la renovación.`; el.style.display = "block"; } else el.style.display = "none";
-        if (!licenciaPermite(st)) {
-            const u = dirLeer().usuarios.find(x => x.id === sesion.id), neg = dirLeer().negocios.find(n => n.id === sesion.negocioId);
-            localStorage.removeItem("ventas_sesion"); sesion = null; mostrarBloqueoLicencia(neg, st, u);
-        }
+        if (!licenciaPermite(st)) { const perfil = sesion.perfil, tok = tokenActual; localStorage.removeItem("ventas_sesion"); sesion = null; mostrarBloqueoLicencia(perfil, tok, st); }
     }
     setInterval(() => { if (sesion) refrescarAvisoLicencia().catch(() => {}); }, 120000);
 
     async function renderLicencia() {
-        const d = dirLeer(); asegurarCodigos(d);
-        const nombres = { valida: "✅ Vigente", porVencer: "⚠️ Por vencer", vencida: "⛔ Vencida", sinLicencia: "⛔ Sin licencia", invalida: "⛔ No válida", relojAtrasado: "⛔ Fecha del dispositivo atrasada", sinConfigurar: "—" };
-        const negs = sesion.rol === "admin" ? d.negocios : d.negocios.filter(n => n.id === sesion.negocioId), filas = [];
-        for (const n of negs) { const st = await estadoLicencia(n); filas.push(`<tr><td>${escapeHtml(n.nombre)}</td><td>${n.codigo}</td><td>${nombres[st.estado]}</td><td>${st.d ? fmtFecha(st.d.v) : "-"}</td><td>${st.d && st.dias >= 0 ? st.dias : "-"}</td></tr>`); }
-        document.getElementById("licEstado").innerHTML = (LICENCIA_CLAVE_PUBLICA ? "" : `<p style="color:#b91c1c; font-weight:800;">⚠️ Las licencias no están activadas: falta la clave pública en el código. Mientras tanto no se bloquea a nadie.</p>`)
-            + `<table><thead><tr><th>Negocio</th><th>Código</th><th>Estado</th><th>Vence</th><th>Días restantes</th></tr></thead><tbody>${filas.join("") || '<tr><td colspan="5">Sin negocios</td></tr>'}</tbody></table><p class="small-text">Días de uso contados en este dispositivo: ${relojEstado().dias}.</p>`;
+        const nombres = { valida: "✅ Vigente", porVencer: "⚠️ Por vencer", vencida: "⛔ Vencida", sinLicencia: "⛔ Sin licencia", relojAtrasado: "⛔ Fecha del dispositivo atrasada" };
+        const filas = [];
+        if (sesion.rol === "admin") {
+            try {
+                const d = await api("/api/admin/estado"), hoy = fechaISO(relojEstado().efectivo);
+                d.negocios.forEach(n => filas.push(`<tr><td>${escapeHtml(n.nombre)}</td><td>${n.codigo}</td><td>${n.lic_hasta ? (n.lic_vigente ? "✅ Vigente" : "⛔ Vencida") : "⛔ Sin licencia"}</td><td>${fmtFecha(n.lic_hasta)}</td><td>${n.lic_hasta && n.lic_vigente ? Math.max(difDias(hoy, n.lic_hasta), 0) : "-"}</td></tr>`));
+            } catch (e) { $id("licEstado").innerHTML = `<p style="color:#b91c1c; font-weight:700;">${escapeHtml(e.message)}</p>`; return; }
+        } else {
+            const st = await estadoLicencia(sesion.negocio);
+            filas.push(`<tr><td>${escapeHtml(sesion.negocioNombre)}</td><td>${sesion.negocio.codigo}</td><td>${nombres[st.estado]}</td><td>${st.d ? fmtFecha(st.d.v) : "-"}</td><td>${st.d && st.dias >= 0 ? st.dias : "-"}</td></tr>`);
+        }
+        $id("licEstado").innerHTML = `<table><thead><tr><th>Negocio</th><th>Código</th><th>Estado</th><th>Vence</th><th>Días restantes</th></tr></thead><tbody>${filas.join("") || '<tr><td colspan="5">Sin negocios</td></tr>'}</tbody></table><p class="small-text">Días de uso contados en este dispositivo: ${relojEstado().dias}.</p>`;
     }
     window.activarDesdeTab = async () => {
-        const neg = sesion.rol === "admin" ? null : dirLeer().negocios.find(n => n.id === sesion.negocioId);
-        const r = await activarLicencia(document.getElementById("licCodigo").value, neg);
+        const r = await activarCodigo($id("licCodigo").value, sesion.rol === "admin" ? null : sesion.negocio);
         if (!r.ok) return alert(r.error);
-        document.getElementById("licCodigo").value = "";
-        alert(`Licencia activada para ${r.neg.nombre} hasta ${fmtFecha(r.d.v)}.`);
+        $id("licCodigo").value = "";
+        alert(`Licencia activada para ${r.nombre} hasta ${fmtFecha(r.d.v)}.` + (r.local ? "\nSe enviará al servidor cuando haya conexión." : ""));
         await renderLicencia(); refrescarAvisoLicencia();
     };
 
@@ -1147,12 +1317,12 @@
         let rows = await getAll("caja");
         if (rows.length === 0) {
             rows = [20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50, 20, 10, 5, 1].map(d => ({ denominacion: d, cantidad: 0 }));
-            await saveAll("caja", rows);
+            await saveAllRaw("caja", rows);
             await setConfig("denomsV21", true);
         } else if (!(await getConfig("denomsV21", false))) {
             // Migración única: añade las denominaciones nuevas a cajas ya existentes
             [2000, 5000, 10000, 20000].forEach(d => { if (!rows.some(r => r.denominacion === d)) rows.push({ denominacion: d, cantidad: 0 }); });
-            await saveAll("caja", rows);
+            await saveAllRaw("caja", rows);
             await setConfig("denomsV21", true);
         }
         rows.sort((a, b) => b.denominacion - a.denominacion);
