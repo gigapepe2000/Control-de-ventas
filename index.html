@@ -101,6 +101,7 @@
     #loginBox{max-width:440px; width:100%;}
     .campo{margin-bottom:0.8rem;}
     .print-head{margin-bottom:0.5rem;} .print-head div:first-child{font-size:1.3rem; font-weight:800;}
+    .modal-body{white-space:pre-line;}
     .anulada td{color:#94a3b8; text-decoration:line-through;}
     .nota-anul{display:inline-block; text-decoration:none; color:#b91c1c; font-weight:700; font-size:0.85em;}
     /* Print */
@@ -185,7 +186,6 @@
             </div>
             <p id="avisoAnuladas" class="small-text"></p>
             <p id="avisoCambioSinFondos" class="small-text" style="color:#dc2626; font-weight:800;"></p>
-            <div class="grid-buttons"><button id="btnInicioDia" class="success">🌅 Iniciar nuevo día</button></div>
         </div>
     </div>
 
@@ -325,7 +325,6 @@
             <table><thead><tr><th>Producto</th><th>Unid</th><th>Ini</th><th>Mov(Neto)</th><th>Ven(Tot)</th><th>Importe</th><th>Actual</th></tr></thead><tbody id="resumenProductosList"></tbody></table>
         </div>
 
-        <button id="btnEliminarRegistros" class="danger">🗑️ Eliminar historial de ventas y movimientos</button>
     </div>
 
     <!-- INVENTARIO -->
@@ -343,12 +342,6 @@
                 </div>
                 <input type="hidden" id="editProductoId" value="">
             </form>
-            <div class="grid-buttons" style="display:grid; grid-template-columns:1fr 1fr; gap:0.8rem;">
-                <button id="exportarProductosCSV" class="secondary">📤 Exportar CSV</button>
-                <button id="importarProductosBtn" class="secondary">📥 Importar CSV</button>
-                <button id="eliminarTodosProductos" class="danger" style="grid-column:span 2;">🗑️ Eliminar todos los productos (mantiene historial)</button>
-                <input type="file" id="importProductosFile" accept=".csv" style="display:none">
-            </div>
             <table>
                 <thead><tr><th>Producto</th><th>Unidad</th><th>Inicial</th><th>Precio</th><th>Actual</th><th>Acciones</th></tr></thead>
                 <tbody id="listaProductos"></tbody>
@@ -388,28 +381,51 @@
     <!-- CONFIGURACIÓN -->
     <div id="configuracion" class="tab-pane">
         <div class="card">
-            <h2>Exportar / Importar backup completo</h2>
-            <p class="small-text">Genera un solo archivo CSV con Productos, Movimientos, Ventas, Movimientos de dinero, Caja y Configuración, divididos por secciones. Ideal para leer en Excel o restaurar el sistema.</p>
-            <div class="grid-buttons" style="margin-top:1.5rem;">
-                <button id="btnExportarBackupCompleto" class="secondary">📤 Exportar backup (CSV)</button>
-                <button id="btnImportarBackupCompleto" class="secondary">📥 Importar backup (CSV)</button>
+            <h2>🌅 Cierre y apertura de jornada</h2>
+            <p class="small-text">Al cerrar la jornada se guarda un resumen del día en "Cierres anteriores", se descarga una copia de los datos y se vacían las ventas y los movimientos para empezar el nuevo día. El stock actual pasa a ser el stock inicial y el conteo de caja vuelve a cero.</p>
+            <p id="infoCierre" class="small-text" style="font-weight:700;"></p>
+            <div class="grid-buttons"><button id="btnCierreJornada" class="success">🌅 Cerrar jornada y abrir una nueva</button></div>
+        </div>
+
+        <div class="card">
+            <h3>🗂️ Cierres anteriores</h3>
+            <table><thead><tr><th>Cierre</th><th>Usuario</th><th>Ventas</th><th>Importe</th><th>Efectivo final</th><th></th></tr></thead><tbody id="cierresList"></tbody></table>
+        </div>
+
+        <div class="card">
+            <h2>📦 Inventario</h2>
+            <p class="small-text">Exporta o importa solo la lista de productos (CSV). Al importar se reemplazan los productos actuales.</p>
+            <div class="grid-buttons" style="margin-top:1rem;">
+                <button id="exportarProductosCSV" class="secondary">📤 Exportar inventario (CSV)</button>
+                <button id="importarProductosBtn" class="secondary">📥 Importar inventario (CSV)</button>
+                <input type="file" id="importProductosFile" accept=".csv" style="display:none">
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>💾 Sistema completo</h2>
+            <p class="small-text">Genera un solo archivo CSV con Productos, Movimientos, Ventas, Movimientos de dinero, Caja, Configuración y Cierres, divididos por secciones. Ideal para leer en Excel o restaurar el sistema.</p>
+            <div class="grid-buttons" style="margin-top:1rem;">
+                <button id="btnExportarBackupCompleto" class="secondary">📤 Exportar sistema completo (CSV)</button>
+                <button id="btnImportarBackupCompleto" class="secondary">📥 Importar sistema completo (CSV)</button>
                 <input type="file" id="importBackupCompletoFile" accept=".csv" style="display:none">
             </div>
             <p class="small-text"> Herramienta desarrollada por <a href="http://t.me/gigapepe2000">Ing.Giuseppe</a> correo: <a href="mailto:gigapepe2000@gmail.com">gigapepe2000@gmail.com</a></p>
         </div>
 
-        <div class="card danger-zone">
+        <div class="card danger-zone" id="zonaPeligro">
             <h2>⚠️ Zona de peligro</h2>
-            <p class="small-text">Esta acción borra absolutamente todo: productos, ventas, movimientos, caja y configuración. Úsala solo si quieres empezar desde cero. Se pedirá confirmación dos veces.</p>
+            <p class="small-text">Solo el Dueño ve estas acciones. Antes de borrar se descarga una copia de seguridad y se pide escribir el nombre del negocio. En un negocio sincronizado, borrar afecta a todos sus dispositivos.</p>
             <div class="grid-buttons" style="margin-top:1rem;">
-                <button id="btnReiniciarSistema" class="danger">💣 Reiniciar sistema completo</button>
+                <button id="eliminarTodosProductos" class="danger">🗑️ Eliminar todos los productos (mantiene historial)</button>
+                <button id="btnReiniciarSistema" class="danger">💣 Eliminar todo (reiniciar el sistema)</button>
             </div>
         </div>
     </div>
 
 </div>
 
-<div id="loginScreen" class="active"><div id="loginBox"></div><div style="position:fixed; bottom:8px; left:0; right:0; text-align:center; font-size:0.75rem; color:#94a3b8;">Versión 3.1</div></div>
+<div id="loginScreen" class="active"><div id="loginBox"></div><div style="position:fixed; bottom:8px; left:0; right:0; text-align:center; font-size:0.75rem; color:#94a3b8;">Versión 3.2</div></div>
 <div id="printArea"></div>
 
 <div id="modalConfirm" class="modal-overlay">
@@ -417,6 +433,15 @@
         <div class="modal-header"><div class="modal-title" id="modalTitle"></div></div>
         <div class="modal-body" id="modalBody"></div>
         <div class="modal-actions"><button id="modalCancel" class="secondary">❌ Cancelar</button><button id="modalOk" class="danger">✅ Confirmar</button></div>
+    </div>
+</div>
+
+<div id="modalTexto" class="modal-overlay">
+    <div class="modal-box">
+        <div class="modal-header"><div class="modal-title" id="modalTextoTitulo"></div></div>
+        <div class="modal-body" id="modalTextoCuerpo"></div>
+        <div style="margin-bottom:1.25rem;"><label id="modalTextoEtiqueta"></label><input type="text" id="modalTextoInput" autocomplete="off"></div>
+        <div class="modal-actions"><button id="modalTextoCancel" class="secondary">❌ Cancelar</button><button id="modalTextoOk" class="danger" disabled>🗑️ Eliminar</button></div>
     </div>
 </div>
 
@@ -432,7 +457,7 @@
 <script>
     // --- DATABASE WRAPPER (IndexedDB, conexión única reutilizada) ---
     const DB_NAME = "VentasMiNegocioDB2";
-    const DB_VERSION = 4;
+    const DB_VERSION = 5;
     let dbConnection = null;
     let dbConnectionPromise = null;
 
@@ -450,6 +475,7 @@
                 if (!db.objectStoreNames.contains("caja")) db.createObjectStore("caja", { keyPath: "denominacion" });
                 if (!db.objectStoreNames.contains("config")) db.createObjectStore("config", { keyPath: "clave" });
                 if (!db.objectStoreNames.contains("sync")) db.createObjectStore("sync", { keyPath: "clave" });
+                if (!db.objectStoreNames.contains("cierres")) db.createObjectStore("cierres", { keyPath: "id" });
             };
             req.onblocked = () => {
                 alert("Hay otra pestaña abierta con esta misma herramienta y no se puede actualizar la base de datos. Cierra las demás pestañas y recarga esta página.");
@@ -492,7 +518,7 @@
     }
 
     // --- Escritura con registro de cambios para sincronizar ---
-    const SYNC_STORES = ["productos", "movimientos", "ventas", "movDinero", "caja", "config"];
+    const SYNC_STORES = ["productos", "movimientos", "ventas", "movDinero", "caja", "config", "cierres"];
     const llaveDe = (c, r) => c === "caja" ? String(r.denominacion) : c === "config" ? r.clave : r.id;
     const estable = v => JSON.stringify(v, (k, x) => x && typeof x === "object" && !Array.isArray(x) ? Object.keys(x).sort().reduce((a, kk) => (a[kk] = x[kk], a), {}) : x);
     const firmaDe = (c, r) => { const o = Object.assign({}, r); if (c === "productos") delete o.actual; return estable(o); };   // "actual" se recalcula en cada dispositivo
@@ -549,7 +575,11 @@
         const d = new Date(); const pad = n => String(n).padStart(2, '0');
         return { fecha: `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`, hora: `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` };
     }
-    function nombreArchivoTimestamp(prefix) { const d = new Date(); const pad = n => String(n).padStart(2, '0'); return `${prefix}_${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`; }
+    function negocioParaArchivo() {
+        const n = (typeof sesion !== "undefined" && sesion && sesion.negocioNombre) || "Negocio";
+        return n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "Negocio";
+    }
+    function nombreArchivoTimestamp(prefix) { const d = new Date(); const pad = n => String(n).padStart(2, '0'); return `${negocioParaArchivo()}_${prefix}_${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`; }
 
     function parseCSVLine(line) {
         const result = []; let current = "", inQuotes = false;
@@ -600,6 +630,18 @@
         document.getElementById("modalOk").onclick = () => { closeModal(); onOk(); };
     }
 
+    function showTextModal(title, message, esperado, onOk) {
+        const modal = document.getElementById("modalTexto"), input = document.getElementById("modalTextoInput"), ok = document.getElementById("modalTextoOk");
+        const igual = () => String(input.value).trim().toLowerCase() === String(esperado).trim().toLowerCase();
+        document.getElementById("modalTextoTitulo").innerText = title; document.getElementById("modalTextoCuerpo").innerText = message;
+        document.getElementById("modalTextoEtiqueta").innerText = `Para confirmar, escribe el nombre del negocio: ${esperado}`;
+        input.value = ""; ok.disabled = true; modal.classList.add("active");
+        const cerrar = () => { modal.classList.remove("active"); ok.onclick = null; input.oninput = null; document.getElementById("modalTextoCancel").onclick = null; };
+        input.oninput = () => { ok.disabled = !igual(); };
+        document.getElementById("modalTextoCancel").onclick = cerrar;
+        ok.onclick = () => { if (!igual()) return; cerrar(); onOk(); };
+    }
+
     function showPromptModal(title, message, defaultVal, onOk) {
         const modal = document.getElementById("modalPrompt");
         document.getElementById("modalPromptTitle").innerText = title;
@@ -641,6 +683,7 @@
         await renderProductos(); await cargarSelectsProductos(); await renderListados(); await actualizarDashboard();
         await renderResumenProductos(); await renderOperacionesRecientesVenta(); await renderOperacionesRecientesMov();
         if (typeof actualizarAvisoCambio === "function") await actualizarAvisoCambio();
+        await renderCierres();
     }
 
     async function guardarProducto(prod) {
@@ -1042,8 +1085,7 @@
         document.querySelectorAll(".tab-btn").forEach(b => { b.style.display = r.tabs.includes(b.dataset.tab) ? "" : "none"; b.classList.toggle("active", b.dataset.tab === r.inicio); });
         document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === r.inicio));
         const soloDueno = sesion.rol === "dueno" ? "" : "none", direccion = ["dueno", "jefe"].includes(sesion.rol) ? "" : "none";
-        ["btnReiniciarSistema", "eliminarTodosProductos"].forEach(id => { const el = $id(id); if (el) el.style.display = soloDueno; });
-        ["btnEliminarRegistros", "btnInicioDia"].forEach(id => { const el = $id(id); if (el) el.style.display = direccion; });
+        $id("zonaPeligro").style.display = soloDueno;
         if (sesion.rol === "admin") renderUsuarios();
         if (sesion.rol !== "vendedor") renderLicencia();
         refrescarAvisoLicencia();
@@ -1448,6 +1490,51 @@
         document.getElementById("resumenProductosList").innerHTML = rows.map(ipvRowHTML).join("");
     }
 
+    // --- CIERRE Y APERTURA DE JORNADA ---
+    async function resumenJornada() {
+        const vents = await getAll("ventas"), movsD = await getAll("movDinero"), movs = await getAll("movimientos");
+        const vA = activos(vents), mdA = activos(movsD);
+        return {
+            ventas: new Set(vA.map(v => v.ventaId)).size, importe: vA.reduce((a, v) => a + v.importe, 0),
+            anuladas: new Set(vents.filter(v => v.anulado).map(v => v.ventaId)).size + movs.filter(m => m.anulado).length + movsD.filter(m => m.anulado).length,
+            entradas: mdA.filter(m => m.tipo === "entrada").reduce((a, m) => a + m.cantidad, 0),
+            salidas: mdA.filter(m => m.tipo === "salida").reduce((a, m) => a + m.cantidad, 0),
+            efectivoInicial: await getConfig("efectivoInicial", 0), efectivoFinal: await getEfectivoEnCaja(),
+            sinFondos: new Set(vA.filter(v => (Number(v.cambioSinFondos) || 0) > 0).map(v => v.ventaId)).size,
+            detalle: JSON.stringify(await getIPVRows())
+        };
+    }
+    async function cerrarJornada() {
+        if ((await outboxLista()).length) { try { await sincronizar(); } catch (e) {} }
+        const quedan = (await outboxLista()).length, r = await resumenJornada();
+        const aviso = quedan ? `\n\n⚠️ Este dispositivo tiene ${quedan} operaciones sin enviar al servidor. Conviene conectarlo a internet antes de cerrar.` : "";
+        showConfirmModal("Cerrar jornada", `Resumen del día:\n• Ventas: ${r.ventas} por ${fmtMoney(r.importe)}\n• Efectivo en caja: ${fmtMoney(r.efectivoFinal)}\n\nSe guardará en "Cierres anteriores", se descargará una copia de los datos y se vaciarán las ventas y movimientos. El stock actual pasará a ser el inicial.\n\nAntes de cerrar, los demás dispositivos del negocio deberían haber sincronizado.${aviso}`, async () => {
+            const { fecha, hora } = fechaHoraActual();
+            await saveAll("cierres", [...(await getAll("cierres")), Object.assign({ id: idUnico(), fecha, hora, usuario: sesion ? sesion.nombre : "" }, r)]);
+            try { await exportBackupCompletoCSV("Cierre"); } catch (e) {}
+            const prods = await getAll("productos"); prods.forEach(p => p.inicial = p.actual);
+            await saveAll("productos", prods); await saveAll("movimientos", []); await saveAll("ventas", []); await saveAll("movDinero", []);
+            carrito = [];
+            const cajaRows = await getAll("caja"); cajaRows.forEach(x => x.cantidad = 0); await saveAll("caja", cajaRows);
+            await setConfig("efectivoInicial", r.efectivoFinal);   // el efectivo que queda en caja pasa a la nueva jornada
+            renderCarrito(); await renderCaja(); await updateAllViews();
+            showPromptModal("Efectivo inicial de la nueva jornada", "Se propone lo que quedó en caja. Cámbialo si arrancas con otro monto.", r.efectivoFinal, async (val) => { await setConfig("efectivoInicial", val); await updateAllViews(); });
+        });
+    }
+    window.cerrarJornada = cerrarJornada;
+    async function renderCierres() {
+        const el = document.getElementById("cierresList"); if (!el) return;
+        const r = await resumenJornada(), info = document.getElementById("infoCierre");
+        if (info) info.textContent = `Jornada en curso: ${r.ventas} ventas por ${fmtMoney(r.importe)} · Efectivo en caja ${fmtMoney(r.efectivoFinal)}`;
+        const rows = (await getAll("cierres")).sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora)).slice(0, 60);
+        el.innerHTML = rows.map(c => `<tr><td>${c.fecha}<br>${c.hora}</td><td>${escapeHtml(c.usuario || "")}</td><td>${c.ventas}</td><td>${fmtMoney(c.importe)}</td><td>${fmtMoney(c.efectivoFinal)}</td><td><button type="button" class="small-btn secondary" onclick="imprimirCierre('${c.id}')">🖨️</button></td></tr>`).join("") || `<tr><td colspan="6">Aún no hay cierres.</td></tr>`;
+    }
+    window.imprimirCierre = async (id) => {
+        const c = (await getAll("cierres")).find(x => x.id === id); if (!c) return;
+        let ipv = []; try { ipv = JSON.parse(c.detalle || "[]"); } catch (e) {}
+        imprimirConTitulo("Cierre_" + c.fecha, `<h2>Cierre de jornada</h2><p class="print-meta">Cerrado el ${c.fecha} ${c.hora} por ${escapeHtml(c.usuario || "")}</p><p class="print-total">Ventas: ${c.ventas} · Importe vendido: ${fmtMoney(c.importe)} · Efectivo inicial: ${fmtMoney(c.efectivoInicial)} · Entradas: ${fmtMoney(c.entradas)} · Salidas: ${fmtMoney(c.salidas)} · Efectivo final: ${fmtMoney(c.efectivoFinal)}${c.anuladas ? ` · Anuladas: ${c.anuladas}` : ""}</p><table><thead><tr><th>Producto</th><th>Unid</th><th>Ini</th><th>Mov(Neto)</th><th>Ven(Tot)</th><th>Importe</th><th>Actual</th></tr></thead><tbody>${ipv.map(ipvRowHTML).join("")}</tbody></table>`);
+    };
+
     // --- IMPRESIÓN (con fecha/hora y nombre de archivo sugerido) ---
     function imprimirConTitulo(prefijoArchivo, htmlContenido) {
         const originalTitle = document.title;
@@ -1503,7 +1590,7 @@
         const p = await getAll("productos");
         const csv = toCSV(p, ['id', 'nombre', 'unidad', 'inicial', 'precio', 'actual']);
         const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csv], { type: "text/csv;charset=utf-8" });
-        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `Productos_${getTimestamp()}.csv`; a.click();
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nombreArchivoTimestamp("Inventario") + ".csv"; a.click();
     }
 
     async function importProductosCSV(file) {
@@ -1519,18 +1606,19 @@
         reader.readAsText(file, 'UTF-8');
     }
 
-    async function exportBackupCompletoCSV() {
+    async function exportBackupCompletoCSV(prefijo) {
         const p = await getAll("productos"); const m = await getAll("movimientos"); const v = await getAll("ventas");
-        const md = await getAll("movDinero"); const caja = await getAll("caja"); const cfg = await getAll("config");
+        const md = await getAll("movDinero"); const caja = await getAll("caja"); const cfg = await getAll("config"); const cie = await getAll("cierres");
         let csv = "## PRODUCTOS\n" + toCSV(p, ['id', 'nombre', 'unidad', 'inicial', 'precio', 'actual']) + "\n\n";
         csv += "## MOVIMIENTOS\n" + toCSV(m, ['id', 'productoId', 'productoNombre', 'unidad', 'precio', 'tipo', 'cantidad', 'valorAntes', 'valorDespues', 'observaciones', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']) + "\n\n";
         csv += "## VENTAS\n" + toCSV(v, ['id', 'ventaId', 'cliente', 'productoId', 'productoNombre', 'unidad', 'cantidadVendida', 'precio', 'importe', 'valorAntes', 'valorDespues', 'dineroRecibido', 'cambio', 'observaciones', 'fecha', 'hora', 'cambioSinFondos', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']) + "\n\n";
         csv += "## MOVIMIENTOS_DINERO\n" + toCSV(md, ['id', 'tipo', 'cantidad', 'concepto', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']) + "\n\n";
         csv += "## CAJA\n" + toCSV(caja, ['denominacion', 'cantidad']) + "\n\n";
-        csv += "## CONFIG\n" + toCSV(cfg, ['clave', 'valor']) + "\n";
+        csv += "## CONFIG\n" + toCSV(cfg, ['clave', 'valor']) + "\n\n";
+        csv += "## CIERRES\n" + toCSV(cie, ['id', 'fecha', 'hora', 'usuario', 'ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos', 'detalle']) + "\n";
 
         const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csv], { type: "text/csv;charset=utf-8" });
-        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `BackupCompleto_${getTimestamp()}.csv`; a.click();
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nombreArchivoTimestamp(prefijo || "SistemaCompleto") + ".csv"; a.click();
     }
 
     async function importBackupCompletoCSV(file) {
@@ -1538,7 +1626,7 @@
         reader.onload = async (e) => {
             try {
                 const sections = e.target.result.split(/##\s+/).filter(s => s.trim() !== "");
-                let prods = [], movs = [], vents = [], movsDinero = [], caja = [], cfg = [];
+                let prods = [], movs = [], vents = [], movsDinero = [], caja = [], cfg = [], cierres = [];
                 for (let sec of sections) {
                     const firstLineEnd = sec.indexOf('\n');
                     const tableName = sec.substring(0, firstLineEnd).trim();
@@ -1549,6 +1637,7 @@
                     else if (tableName.startsWith("VENTAS")) vents = parseCSVData(csvContent, ['id', 'ventaId', 'cliente', 'productoId', 'productoNombre', 'unidad', 'cantidadVendida', 'precio', 'importe', 'valorAntes', 'valorDespues', 'dineroRecibido', 'cambio', 'observaciones', 'fecha', 'hora', 'cambioSinFondos', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']);
                     else if (tableName.startsWith("CAJA")) caja = parseCSVData(csvContent, ['denominacion', 'cantidad']);
                     else if (tableName.startsWith("CONFIG")) cfg = parseCSVData(csvContent, ['clave', 'valor']);
+                    else if (tableName.startsWith("CIERRES")) cierres = parseCSVData(csvContent, ['id', 'fecha', 'hora', 'usuario', 'ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos', 'detalle']).map(c => { ['ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos'].forEach(k => c[k] = Number(c[k]) || 0); c.detalle = c.detalle || "[]"; return c; });
                 }
                 showConfirmModal("Importar Backup", "Reemplazará TODA la base de datos. ¿Continuar?", async () => {
                     if (prods.length > 0) await saveAll("productos", prods);
@@ -1557,6 +1646,7 @@
                     await saveAll("movDinero", movsDinero);
                     if (caja.length > 0) await saveAll("caja", caja);
                     if (cfg.length > 0) await saveAll("config", cfg);
+                    if (cierres.length > 0) await saveAll("cierres", cierres);
                     await recalcularActuales(); await updateAllViews(); await renderCaja(); alert("Backup restaurado.");
                 });
             } catch (err) { alert("Error procesando CSV: " + err.message); }
@@ -1654,33 +1744,20 @@
         document.getElementById("btnImportarBackupCompleto").onclick = () => document.getElementById("importBackupCompletoFile").click();
         document.getElementById("importBackupCompletoFile").onchange = e => { if (e.target.files[0]) importBackupCompletoCSV(e.target.files[0]); e.target.value = ""; };
 
-        // Mantenimiento
-        document.getElementById("btnInicioDia").onclick = () => showConfirmModal("Inicio de día", "Se guardará el stock actual como inicial y se borrarán las ventas y movimientos del día. ¿Continuar?", async () => {
-            let prods = await getAll("productos"); prods.forEach(p => p.inicial = p.actual);
-            await saveAll("productos", prods); await saveAll("movimientos", []); await saveAll("ventas", []); await saveAll("movDinero", []);
-            carrito = [];
-            let cajaRows = await getAll("caja"); cajaRows.forEach(r => r.cantidad = 0); await saveAll("caja", cajaRows);
-            renderCarrito(); await renderCaja();
-            await updateAllViews();
-            showPromptModal("Efectivo inicial del día", "¿Con cuánto efectivo arrancas la caja hoy? (déjalo en 0 si no aplica)", 0, async (val) => {
-                await setConfig("efectivoInicial", val);
-                await actualizarDashboard();
-            });
+        // Cierre y apertura de jornada
+        document.getElementById("btnCierreJornada").onclick = cerrarJornada;
+
+        // Zona de peligro (solo Dueño): copia automática y confirmación escribiendo el nombre del negocio
+        const copiaAntes = async () => { try { await exportBackupCompletoCSV("CopiaAntesDeBorrar"); } catch (e) {} };
+        document.getElementById("eliminarTodosProductos").onclick = () => showTextModal("Eliminar todos los productos", "Se eliminará el catálogo de productos. El historial de ventas y movimientos NO se borra. Antes se descargará una copia de seguridad.", sesion.negocioNombre, async () => {
+            await copiaAntes(); await saveAll("productos", []); await updateAllViews();
         });
-
-        document.getElementById("btnEliminarRegistros").onclick = () => showConfirmModal("Borrar historial", "¿Borrar historial de ventas y movimientos? El stock actual se recalculará a partir del inicial.", async () => { await saveAll("movimientos", []); await saveAll("ventas", []); await saveAll("movDinero", []); await recalcularActuales(); await updateAllViews(); });
-
-        document.getElementById("eliminarTodosProductos").onclick = () => showConfirmModal("Eliminar todos los productos", "Se eliminará el catálogo de productos. El historial de ventas y movimientos NO se borrará (queda registrado con los nombres guardados). ¿Continuar?", async () => {
-            await saveAll("productos", []); await updateAllViews();
+        document.getElementById("btnReiniciarSistema").onclick = () => showTextModal("⚠️ Eliminar todo", "Se borrarán TODOS los datos del negocio en todos sus dispositivos: productos, ventas, movimientos, caja, configuración y cierres. Antes se descargará una copia de seguridad. No se puede deshacer.", sesion.negocioNombre, async () => {
+            await copiaAntes();
+            for (const c of ["productos", "movimientos", "ventas", "movDinero", "caja", "config", "cierres"]) await saveAll(c, []);
+            carrito = []; renderCarrito(); await updateAllViews(); await renderCaja();
+            alert("Se eliminaron todos los datos del negocio.");
         });
-
-        document.getElementById("btnReiniciarSistema").addEventListener("click", () => showConfirmModal("⚠️ Reiniciar sistema completo", "Esto borrará TODOS los productos, ventas, movimientos, caja y configuración. Esta acción no se puede deshacer.", () => {
-            showConfirmModal("Confirmar de nuevo", "¿Estás completamente seguro? Se perderá toda la información del sistema.", async () => {
-                await saveAll("productos", []); await saveAll("movimientos", []); await saveAll("ventas", []); await saveAll("movDinero", []); await saveAll("caja", []); await saveAll("config", []);
-                await updateAllViews(); await renderCaja();
-                alert("Sistema reiniciado completamente.");
-            });
-        }));
     });
 </script>
 </body>
