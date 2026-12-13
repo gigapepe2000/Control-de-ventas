@@ -168,7 +168,7 @@
         <button class="tab-btn" data-tab="movimiento">🔄 Movimientos</button>
         <button class="tab-btn" data-tab="listados">📋 Resúmenes</button>
         <button class="tab-btn" data-tab="productos">📦 Inventario</button>
-        <button class="tab-btn" data-tab="import_export">📁 Importar/Exportar</button>
+        <button class="tab-btn" data-tab="configuracion">⚙️ Configuración</button>
         <button class="tab-btn" data-tab="licencia">🔑 Licencia</button>
         <button class="tab-btn" data-tab="usuarios">👥 Usuarios</button>
     </nav>
@@ -374,19 +374,19 @@
         <div class="card"><h2>Nuevo usuario</h2>
             <div class="flex-row" style="align-items:flex-end;">
                 <div style="flex:1.5"><label>Negocio*</label><select id="usNegocio"></select></div>
-                <div style="flex:1"><label>Rol*</label><select id="usRol"><option value="vendedor">Vendedor</option><option value="jefe">Jefe</option></select></div>
+                <div style="flex:1"><label>Rol*</label><select id="usRol"><option value="vendedor">Vendedor</option><option value="jefe">Jefe</option><option value="dueno">Dueño</option></select></div>
                 <div style="flex:1.5"><label>Nombre*</label><input type="text" id="usNombre"></div>
                 <div style="flex:1.5"><label>Correo*</label><input type="email" id="usCorreo"></div>
                 <div style="flex:1"><label>Contraseña inicial* (mín. 8)</label><input type="password" id="usPin" autocomplete="new-password"></div>
                 <div style="flex:1"><button type="button" class="success" onclick="agregarUsuario()">➕ Crear usuario</button></div>
             </div>
-            <p class="small-text">Vendedor: Ventas, Caja, Movimientos e Inventario. Jefe: Panel Principal y Resúmenes. Ambos pueden importar/exportar.</p>
+            <p class="small-text">Vendedor: Ventas, Caja, Movimientos y Resúmenes. Jefe: Panel Principal, Resúmenes, Inventario y Configuración. Dueño: todo lo anterior, para quien atiende solo el negocio.</p>
         </div>
         <div id="usuariosLista"></div>
     </div>
 
-    <!-- IMPORTAR / EXPORTAR -->
-    <div id="import_export" class="tab-pane">
+    <!-- CONFIGURACIÓN -->
+    <div id="configuracion" class="tab-pane">
         <div class="card">
             <h2>Exportar / Importar backup completo</h2>
             <p class="small-text">Genera un solo archivo CSV con Productos, Movimientos, Ventas, Movimientos de dinero, Caja y Configuración, divididos por secciones. Ideal para leer en Excel o restaurar el sistema.</p>
@@ -409,7 +409,7 @@
 
 </div>
 
-<div id="loginScreen" class="active"><div id="loginBox"></div><div style="position:fixed; bottom:8px; left:0; right:0; text-align:center; font-size:0.75rem; color:#94a3b8;">Versión 3.0</div></div>
+<div id="loginScreen" class="active"><div id="loginBox"></div><div style="position:fixed; bottom:8px; left:0; right:0; text-align:center; font-size:0.75rem; color:#94a3b8;">Versión 3.1</div></div>
 <div id="printArea"></div>
 
 <div id="modalConfirm" class="modal-overlay">
@@ -894,10 +894,12 @@
     // --- CONEXIÓN CON EL SERVIDOR, USUARIOS Y ROLES ---
     // Dirección del servidor (Cloudflare Worker).
     const API_URL = "https://control-ventas-api.gigapepe2000.workers.dev".replace(/\/+$/, "");
+    const ROL_NOMBRE = { admin: "Administrador", dueno: "Dueño", jefe: "Jefe", vendedor: "Vendedor" };
     const ROLES = {
-        admin: { tabs: ["usuarios", "licencia", "import_export"], inicio: "usuarios" },
-        vendedor: { tabs: ["venta", "caja", "movimiento", "productos", "import_export"], inicio: "venta" },
-        jefe: { tabs: ["dashboard", "listados", "licencia", "import_export"], inicio: "dashboard" }
+        admin: { tabs: ["usuarios", "licencia"], inicio: "usuarios" },
+        dueno: { tabs: ["venta", "caja", "movimiento", "listados", "dashboard", "productos", "configuracion", "licencia"], inicio: "venta" },
+        jefe: { tabs: ["dashboard", "listados", "productos", "configuracion", "licencia"], inicio: "dashboard" },
+        vendedor: { tabs: ["venta", "caja", "movimiento", "listados"], inicio: "venta" }
     };
     const $id = i => document.getElementById(i);
     const norm = t => String(t || "").trim().toLowerCase();
@@ -1036,11 +1038,12 @@
     }
     function aplicarRol() {
         const r = ROLES[sesion.rol];
-        $id("userBadge").textContent = `👤 ${sesion.nombre} · ${sesion.rol} · ${sesion.negocioNombre}`;
+        $id("userBadge").textContent = `👤 ${sesion.nombre} · ${ROL_NOMBRE[sesion.rol]} · ${sesion.negocioNombre}`;
         document.querySelectorAll(".tab-btn").forEach(b => { b.style.display = r.tabs.includes(b.dataset.tab) ? "" : "none"; b.classList.toggle("active", b.dataset.tab === r.inicio); });
         document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === r.inicio));
-        const soloAdmin = sesion.rol === "admin" ? "" : "none";
-        ["btnReiniciarSistema", "eliminarTodosProductos"].forEach(id => { const el = $id(id); if (el) el.style.display = soloAdmin; });
+        const soloDueno = sesion.rol === "dueno" ? "" : "none", direccion = ["dueno", "jefe"].includes(sesion.rol) ? "" : "none";
+        ["btnReiniciarSistema", "eliminarTodosProductos"].forEach(id => { const el = $id(id); if (el) el.style.display = soloDueno; });
+        ["btnEliminarRegistros", "btnInicioDia"].forEach(id => { const el = $id(id); if (el) el.style.display = direccion; });
         if (sesion.rol === "admin") renderUsuarios();
         if (sesion.rol !== "vendedor") renderLicencia();
         refrescarAvisoLicencia();
@@ -1158,7 +1161,7 @@
         cont.innerHTML = d.negocios.length ? d.negocios.map(n => {
             const us = d.usuarios.filter(u => u.negocio_id === n.id);
             const lic = n.lic_hasta ? (n.lic_vigente ? `✅ Licencia hasta ${fmtFecha(n.lic_hasta)}` : `⛔ Vencida el ${fmtFecha(n.lic_hasta)}`) : "⛔ Sin licencia";
-            return `<div class="card"><div class="flex-row"><h3 style="margin:0;">🏪 ${escapeHtml(n.nombre)}${n.activo ? "" : " (desactivado)"}</h3><button type="button" class="small-btn secondary" onclick="negocioActivo('${n.id}', ${n.activo ? "false" : "true"})">${n.activo ? "⏸ Desactivar" : "▶ Activar"}</button></div><p class="small-text">Código de acceso: <b style="letter-spacing:0.08em; color:var(--color-text);">${n.codigo}</b> · ${lic}</p><table><thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th></th></tr></thead><tbody>${us.map(u => `<tr${u.activo ? "" : ' class="anulada"'}><td>${escapeHtml(u.nombre)}</td><td>${escapeHtml(u.correo)}</td><td>${u.rol}</td><td><button type="button" class="small-btn secondary" title="Cambiar contraseña" onclick="cambiarClaveUsuario('${u.id}')">🔑</button> <button type="button" class="small-btn secondary" title="${u.activo ? "Desactivar" : "Activar"}" onclick="usuarioActivo('${u.id}', ${u.activo ? "false" : "true"})">${u.activo ? "⏸" : "▶"}</button></td></tr>`).join("") || `<tr><td colspan="4">Sin usuarios</td></tr>`}</tbody></table></div>`;
+            return `<div class="card"><div class="flex-row"><h3 style="margin:0;">🏪 ${escapeHtml(n.nombre)}${n.activo ? "" : " (desactivado)"}</h3><button type="button" class="small-btn secondary" onclick="negocioActivo('${n.id}', ${n.activo ? "false" : "true"})">${n.activo ? "⏸ Desactivar" : "▶ Activar"}</button></div><p class="small-text">Código de acceso: <b style="letter-spacing:0.08em; color:var(--color-text);">${n.codigo}</b> · ${lic}</p><table><thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th></th></tr></thead><tbody>${us.map(u => `<tr${u.activo ? "" : ' class="anulada"'}><td>${escapeHtml(u.nombre)}</td><td>${escapeHtml(u.correo)}</td><td><select onchange="cambiarRolUsuario('${u.id}', this.value)" style="width:auto; min-width:105px; padding:0.35rem;">${["dueno", "jefe", "vendedor"].map(r => `<option value="${r}"${u.rol === r ? " selected" : ""}>${ROL_NOMBRE[r]}</option>`).join("")}</select></td><td><button type="button" class="small-btn secondary" title="Cambiar contraseña" onclick="cambiarClaveUsuario('${u.id}')">🔑</button> <button type="button" class="small-btn secondary" title="${u.activo ? "Desactivar" : "Activar"}" onclick="usuarioActivo('${u.id}', ${u.activo ? "false" : "true"})">${u.activo ? "⏸" : "▶"}</button></td></tr>`).join("") || `<tr><td colspan="4">Sin usuarios</td></tr>`}</tbody></table></div>`;
         }).join("") : `<div class="card"><p class="small-text">Aún no hay negocios. Crea el primero arriba.</p></div>`;
     }
     window.renderUsuarios = renderUsuarios;
@@ -1180,6 +1183,10 @@
         if (pass === null) return;
         if (pass.length < 8) return alert("La contraseña debe tener al menos 8 caracteres.");
         try { await api("/api/admin/usuario/clave", { id, secreto: await derivarSecreto(pass, u.correo) }); alert("Contraseña actualizada."); } catch (e) { alert(e.message); }
+    };
+    window.cambiarRolUsuario = async (id, rol) => {
+        try { await api("/api/admin/usuario/rol", { id, rol }); } catch (e) { alert(e.message); }
+        renderUsuarios();
     };
     window.usuarioActivo = (id, activo) => accionAdmin("/api/admin/usuario/activo", { id, activo });
     window.negocioActivo = (id, activo) => accionAdmin("/api/admin/negocio/activo", { id, activo });
