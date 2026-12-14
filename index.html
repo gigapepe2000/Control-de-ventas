@@ -102,6 +102,8 @@
     .campo{margin-bottom:0.8rem;}
     .print-head{margin-bottom:0.5rem;} .print-head div:first-child{font-size:1.3rem; font-weight:800;}
     .modal-body{white-space:pre-line;}
+    .detalle-scroll{max-height:60vh; overflow:auto; margin-bottom:1rem;}
+    #printArea .detalle-scroll{max-height:none; overflow:visible;}
     .anulada td{color:#94a3b8; text-decoration:line-through;}
     .nota-anul{display:inline-block; text-decoration:none; color:#b91c1c; font-weight:700; font-size:0.85em;}
     /* Print */
@@ -389,7 +391,15 @@
 
         <div class="card">
             <h3>🗂️ Cierres anteriores</h3>
+            <p class="small-text">Se conserva el detalle completo (ventas y movimientos) del mes en curso y del mes anterior. De los meses más antiguos quedan el resumen y el IPV de cada día.</p>
             <table><thead><tr><th>Cierre</th><th>Usuario</th><th>Ventas</th><th>Importe</th><th>Efectivo final</th><th></th></tr></thead><tbody id="cierresList"></tbody></table>
+        </div>
+
+        <div id="detalleCierre"></div>
+
+        <div class="card">
+            <h3>📅 Resumen mensual</h3>
+            <table><thead><tr><th>Mes</th><th>Días cerrados</th><th>Ventas</th><th>Importe</th><th>Entradas $</th><th>Salidas $</th><th>Anuladas</th></tr></thead><tbody id="mensualList"></tbody></table>
         </div>
 
         <div class="card">
@@ -425,7 +435,7 @@
 
 </div>
 
-<div id="loginScreen" class="active"><div id="loginBox"></div><div style="position:fixed; bottom:8px; left:0; right:0; text-align:center; font-size:0.75rem; color:#94a3b8;">Versión 3.2</div></div>
+<div id="loginScreen" class="active"><div id="loginBox"></div><div style="position:fixed; bottom:8px; left:0; right:0; text-align:center; font-size:0.75rem; color:#94a3b8;">Versión 3.3</div></div>
 <div id="printArea"></div>
 
 <div id="modalConfirm" class="modal-overlay">
@@ -457,7 +467,7 @@
 <script>
     // --- DATABASE WRAPPER (IndexedDB, conexión única reutilizada) ---
     const DB_NAME = "VentasMiNegocioDB2";
-    const DB_VERSION = 5;
+    const DB_VERSION = 6;
     let dbConnection = null;
     let dbConnectionPromise = null;
 
@@ -476,6 +486,7 @@
                 if (!db.objectStoreNames.contains("config")) db.createObjectStore("config", { keyPath: "clave" });
                 if (!db.objectStoreNames.contains("sync")) db.createObjectStore("sync", { keyPath: "clave" });
                 if (!db.objectStoreNames.contains("cierres")) db.createObjectStore("cierres", { keyPath: "id" });
+                if (!db.objectStoreNames.contains("cierresDet")) db.createObjectStore("cierresDet", { keyPath: "id" });
             };
             req.onblocked = () => {
                 alert("Hay otra pestaña abierta con esta misma herramienta y no se puede actualizar la base de datos. Cierra las demás pestañas y recarga esta página.");
@@ -518,7 +529,7 @@
     }
 
     // --- Escritura con registro de cambios para sincronizar ---
-    const SYNC_STORES = ["productos", "movimientos", "ventas", "movDinero", "caja", "config", "cierres"];
+    const SYNC_STORES = ["productos", "movimientos", "ventas", "movDinero", "caja", "config", "cierres", "cierresDet"];
     const llaveDe = (c, r) => c === "caja" ? String(r.denominacion) : c === "config" ? r.clave : r.id;
     const estable = v => JSON.stringify(v, (k, x) => x && typeof x === "object" && !Array.isArray(x) ? Object.keys(x).sort().reduce((a, kk) => (a[kk] = x[kk], a), {}) : x);
     const firmaDe = (c, r) => { const o = Object.assign({}, r); if (c === "productos") delete o.actual; return estable(o); };   // "actual" se recalcula en cada dispositivo
@@ -1411,8 +1422,8 @@
     });
 
     // --- AGREGACIONES PARA RESUMENES / PRINT ---
-    async function getVentasGrupos() {
-        const vents = await getAll("ventas");
+    async function getVentasGrupos(lineas) {
+        const vents = lineas || await getAll("ventas");
         const map = {};
         vents.forEach(v => {
             if (!map[v.ventaId]) map[v.ventaId] = { ventaId: v.ventaId, cliente: v.cliente, fecha: v.fecha, hora: v.hora, productos: [], importe: 0, dineroRecibido: v.dineroRecibido, cambio: v.cambio, sinFondos: Number(v.cambioSinFondos) || 0, usuario: v.usuario || "", anulado: !!v.anulado, anuladoPor: v.anuladoPor || "", motivo: v.motivo || "" };
@@ -1422,9 +1433,9 @@
         return Object.values(map).sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora));
     }
 
-    async function getMovimientosCombinados() {
-        const movs = await getAll("movimientos");
-        const movsDinero = await getAll("movDinero");
+    async function getMovimientosCombinados(listaMov, listaDin) {
+        const movs = listaMov || await getAll("movimientos");
+        const movsDinero = listaDin || await getAll("movDinero");
         const combinados = [
             ...movs.map(m => ({ fecha: m.fecha, hora: m.hora, categoria: "Producto", detalle: `${m.productoNombre} (${m.unidad})`, tipo: m.tipo === "entrada" ? "Entrada" : "Salida", cantidad: String(m.cantidad), observaciones: m.observaciones || "", usuario: m.usuario || "", anulado: !!m.anulado, anuladoPor: m.anuladoPor || "", motivo: m.motivo || "" })),
             ...movsDinero.map(m => ({ fecha: m.fecha, hora: m.hora, categoria: "Dinero", detalle: m.concepto, tipo: m.tipo === "entrada" ? "Entrada" : "Salida", cantidad: fmtMoney(m.cantidad), observaciones: "", usuario: m.usuario || "", anulado: !!m.anulado, anuladoPor: m.anuladoPor || "", motivo: m.motivo || "" }))
@@ -1490,6 +1501,59 @@
         document.getElementById("resumenProductosList").innerHTML = rows.map(ipvRowHTML).join("");
     }
 
+    // --- DETALLE DE CIERRES (comprimido, en partes) ---
+    function aBase64(bytes) { let b = ""; for (let i = 0; i < bytes.length; i += 0x8000) b += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(b); }
+    async function comprimir(texto) {
+        if (typeof CompressionStream === "undefined") return "R" + texto;   // navegadores antiguos: sin comprimir
+        const buf = await new Response(new Blob([texto]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+        return "G" + aBase64(new Uint8Array(buf));
+    }
+    async function descomprimir(z) {
+        if (z[0] === "R") return z.slice(1);
+        const bin = atob(z.slice(1)), bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+        return await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+    }
+    async function detalleEnPartes(cid) {
+        try {
+            const z = await comprimir(JSON.stringify({ v: await getAll("ventas"), m: await getAll("movimientos"), d: await getAll("movDinero") })), partes = [];
+            for (let i = 0, n = 0; i < z.length; i += 150000, n++) partes.push({ id: `${cid}-${n}`, cierreId: cid, n, datos: z.slice(i, i + 150000) });
+            return partes;
+        } catch (e) { return []; }
+    }
+    async function cargarDetalleCierre(id) {
+        const partes = (await getAll("cierresDet")).filter(p => p.cierreId === id).sort((a, b) => a.n - b.n);
+        if (!partes.length) return null;
+        try { return JSON.parse(await descomprimir(partes.map(p => p.datos).join(""))); } catch (e) { return null; }
+    }
+    // Conserva el detalle del mes en curso y del anterior; los más antiguos pasan a resumen.
+    async function podarDetalles(fechaCierre, previas) {
+        const ultima = previas.map(c => c.fecha).sort().pop();
+        if (ultima && difDias(ultima, fechaCierre) > 45) return;   // salto raro de fechas: por seguridad no se descarta nada ahora
+        const [a, m] = fechaCierre.split("-").map(Number), limite = m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, "0")}`;
+        const cierres = await getAll("cierres"), viejos = cierres.filter(c => c.tieneDetalle && c.fecha.slice(0, 7) < limite);
+        if (!viejos.length) return;
+        const ids = new Set(viejos.map(c => c.id));
+        await saveAll("cierresDet", (await getAll("cierresDet")).filter(p => !ids.has(p.cierreId)));
+        viejos.forEach(c => { c.tieneDetalle = false; });
+        await saveAll("cierres", cierres);
+    }
+    function tablasDetalle(grupos, movs, ipv) {
+        return `<h3>🛒 Ventas (${grupos.length})</h3><div class="detalle-scroll"><table><thead><tr><th>Fecha</th><th>Hora</th><th>Cliente</th><th>Productos</th><th>Importe</th><th>Recibido</th><th>Cambio</th><th>Usuario</th></tr></thead><tbody>${grupos.map(ventaRowHTML).join("") || '<tr><td colspan="8">Sin ventas</td></tr>'}</tbody></table></div>`
+            + `<h3>🔁 Movimientos (${movs.length})</h3><div class="detalle-scroll"><table><thead><tr><th>Fecha</th><th>Hora</th><th>Categoría</th><th>Detalle</th><th>Tipo</th><th>Cantidad</th><th>Observ.</th><th>Usuario</th></tr></thead><tbody>${movs.map(movRowHTML).join("") || '<tr><td colspan="8">Sin movimientos</td></tr>'}</tbody></table></div>`
+            + `<h3>📦 IPV</h3><table><thead><tr><th>Producto</th><th>Unid</th><th>Ini</th><th>Mov(Neto)</th><th>Ven(Tot)</th><th>Importe</th><th>Actual</th></tr></thead><tbody>${ipv.map(ipvRowHTML).join("") || '<tr><td colspan="7">Sin datos</td></tr>'}</tbody></table>`;
+    }
+    async function armarDetalle(c) {
+        let ipv = []; try { ipv = JSON.parse(c.detalle || "[]"); } catch (e) {}
+        const d = c.tieneDetalle ? await cargarDetalleCierre(c.id) : null;
+        return { ipv, d, grupos: d ? await getVentasGrupos(d.v) : [], movs: d ? await getMovimientosCombinados(d.m, d.d) : [] };
+    }
+    window.verCierre = async (id) => {
+        const c = (await getAll("cierres")).find(x => x.id === id), cont = document.getElementById("detalleCierre"); if (!c) return;
+        const x = await armarDetalle(c);
+        cont.innerHTML = `<div class="card"><div class="flex-row"><h3>📅 Cierre del ${c.fecha} ${c.hora} · ${escapeHtml(c.usuario || "")}</h3><button type="button" class="small-btn secondary" onclick="document.getElementById('detalleCierre').innerHTML=''">✖ Cerrar</button></div><p class="small-text">Ventas: ${c.ventas} · Importe: ${fmtMoney(c.importe)} · Efectivo inicial: ${fmtMoney(c.efectivoInicial)} · Entradas: ${fmtMoney(c.entradas)} · Salidas: ${fmtMoney(c.salidas)} · Efectivo final: ${fmtMoney(c.efectivoFinal)}${c.anuladas ? ` · Anuladas: ${c.anuladas}` : ""}</p>${x.d ? tablasDetalle(x.grupos, x.movs, x.ipv) : '<p class="small-text">El detalle de este cierre ya no está disponible.</p>'}<div class="grid-buttons"><button type="button" class="secondary" onclick="imprimirCierre('${c.id}')">🖨️ Imprimir cierre</button></div></div>`;
+        cont.scrollIntoView && cont.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+
     // --- CIERRE Y APERTURA DE JORNADA ---
     async function resumenJornada() {
         const vents = await getAll("ventas"), movsD = await getAll("movDinero"), movs = await getAll("movimientos");
@@ -1509,9 +1573,11 @@
         const quedan = (await outboxLista()).length, r = await resumenJornada();
         const aviso = quedan ? `\n\n⚠️ Este dispositivo tiene ${quedan} operaciones sin enviar al servidor. Conviene conectarlo a internet antes de cerrar.` : "";
         showConfirmModal("Cerrar jornada", `Resumen del día:\n• Ventas: ${r.ventas} por ${fmtMoney(r.importe)}\n• Efectivo en caja: ${fmtMoney(r.efectivoFinal)}\n\nSe guardará en "Cierres anteriores", se descargará una copia de los datos y se vaciarán las ventas y movimientos. El stock actual pasará a ser el inicial.\n\nAntes de cerrar, los demás dispositivos del negocio deberían haber sincronizado.${aviso}`, async () => {
-            const { fecha, hora } = fechaHoraActual();
-            await saveAll("cierres", [...(await getAll("cierres")), Object.assign({ id: idUnico(), fecha, hora, usuario: sesion ? sesion.nombre : "" }, r)]);
+            const { fecha, hora } = fechaHoraActual(), cid = idUnico(), previas = await getAll("cierres"), partes = await detalleEnPartes(cid);
+            if (partes.length) await saveAll("cierresDet", [...(await getAll("cierresDet")), ...partes]);
+            await saveAll("cierres", [...previas, Object.assign({ id: cid, fecha, hora, usuario: sesion ? sesion.nombre : "", tieneDetalle: partes.length > 0 }, r)]);
             try { await exportBackupCompletoCSV("Cierre"); } catch (e) {}
+            await podarDetalles(fecha, previas);
             const prods = await getAll("productos"); prods.forEach(p => p.inicial = p.actual);
             await saveAll("productos", prods); await saveAll("movimientos", []); await saveAll("ventas", []); await saveAll("movDinero", []);
             carrito = [];
@@ -1527,12 +1593,17 @@
         const r = await resumenJornada(), info = document.getElementById("infoCierre");
         if (info) info.textContent = `Jornada en curso: ${r.ventas} ventas por ${fmtMoney(r.importe)} · Efectivo en caja ${fmtMoney(r.efectivoFinal)}`;
         const rows = (await getAll("cierres")).sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora)).slice(0, 60);
-        el.innerHTML = rows.map(c => `<tr><td>${c.fecha}<br>${c.hora}</td><td>${escapeHtml(c.usuario || "")}</td><td>${c.ventas}</td><td>${fmtMoney(c.importe)}</td><td>${fmtMoney(c.efectivoFinal)}</td><td><button type="button" class="small-btn secondary" onclick="imprimirCierre('${c.id}')">🖨️</button></td></tr>`).join("") || `<tr><td colspan="6">Aún no hay cierres.</td></tr>`;
+        el.innerHTML = rows.map(c => `<tr><td>${c.fecha}<br>${c.hora}</td><td>${escapeHtml(c.usuario || "")}</td><td>${c.ventas}</td><td>${fmtMoney(c.importe)}</td><td>${fmtMoney(c.efectivoFinal)}</td><td>${c.tieneDetalle ? `<button type="button" class="small-btn secondary" title="Ver detalle" onclick="verCierre('${c.id}')">👁️</button> ` : ""}<button type="button" class="small-btn secondary" title="Imprimir" onclick="imprimirCierre('${c.id}')">🖨️</button></td></tr>`).join("") || `<tr><td colspan="6">Aún no hay cierres.</td></tr>`;
+        const meses = {};
+        (await getAll("cierres")).forEach(c => { const k = c.fecha.slice(0, 7), m = meses[k] || (meses[k] = { dias: 0, ventas: 0, importe: 0, entradas: 0, salidas: 0, anuladas: 0 }); m.dias++; m.ventas += c.ventas || 0; m.importe += c.importe || 0; m.entradas += c.entradas || 0; m.salidas += c.salidas || 0; m.anuladas += c.anuladas || 0; });
+        const mens = document.getElementById("mensualList");
+        if (mens) mens.innerHTML = Object.keys(meses).sort().reverse().slice(0, 12).map(k => { const m = meses[k]; return `<tr><td>${k.slice(5)}/${k.slice(0, 4)}</td><td>${m.dias}</td><td>${m.ventas}</td><td>${fmtMoney(m.importe)}</td><td>${fmtMoney(m.entradas)}</td><td>${fmtMoney(m.salidas)}</td><td>${m.anuladas}</td></tr>`; }).join("") || `<tr><td colspan="7">Aún no hay cierres.</td></tr>`;
     }
     window.imprimirCierre = async (id) => {
         const c = (await getAll("cierres")).find(x => x.id === id); if (!c) return;
-        let ipv = []; try { ipv = JSON.parse(c.detalle || "[]"); } catch (e) {}
-        imprimirConTitulo("Cierre_" + c.fecha, `<h2>Cierre de jornada</h2><p class="print-meta">Cerrado el ${c.fecha} ${c.hora} por ${escapeHtml(c.usuario || "")}</p><p class="print-total">Ventas: ${c.ventas} · Importe vendido: ${fmtMoney(c.importe)} · Efectivo inicial: ${fmtMoney(c.efectivoInicial)} · Entradas: ${fmtMoney(c.entradas)} · Salidas: ${fmtMoney(c.salidas)} · Efectivo final: ${fmtMoney(c.efectivoFinal)}${c.anuladas ? ` · Anuladas: ${c.anuladas}` : ""}</p><table><thead><tr><th>Producto</th><th>Unid</th><th>Ini</th><th>Mov(Neto)</th><th>Ven(Tot)</th><th>Importe</th><th>Actual</th></tr></thead><tbody>${ipv.map(ipvRowHTML).join("")}</tbody></table>`);
+        const x = await armarDetalle(c);
+        const cab = `<h2>Cierre de jornada</h2><p class="print-meta">Cerrado el ${c.fecha} ${c.hora} por ${escapeHtml(c.usuario || "")}</p><p class="print-total">Ventas: ${c.ventas} · Importe vendido: ${fmtMoney(c.importe)} · Efectivo inicial: ${fmtMoney(c.efectivoInicial)} · Entradas: ${fmtMoney(c.entradas)} · Salidas: ${fmtMoney(c.salidas)} · Efectivo final: ${fmtMoney(c.efectivoFinal)}${c.anuladas ? ` · Anuladas: ${c.anuladas}` : ""}</p>`;
+        imprimirConTitulo("Cierre_" + c.fecha, cab + (x.d ? tablasDetalle(x.grupos, x.movs, x.ipv) : `<table><thead><tr><th>Producto</th><th>Unid</th><th>Ini</th><th>Mov(Neto)</th><th>Ven(Tot)</th><th>Importe</th><th>Actual</th></tr></thead><tbody>${x.ipv.map(ipvRowHTML).join("")}</tbody></table>`));
     };
 
     // --- IMPRESIÓN (con fecha/hora y nombre de archivo sugerido) ---
@@ -1608,14 +1679,15 @@
 
     async function exportBackupCompletoCSV(prefijo) {
         const p = await getAll("productos"); const m = await getAll("movimientos"); const v = await getAll("ventas");
-        const md = await getAll("movDinero"); const caja = await getAll("caja"); const cfg = await getAll("config"); const cie = await getAll("cierres");
+        const md = await getAll("movDinero"); const caja = await getAll("caja"); const cfg = await getAll("config"); const cie = await getAll("cierres"), cdet = await getAll("cierresDet");
         let csv = "## PRODUCTOS\n" + toCSV(p, ['id', 'nombre', 'unidad', 'inicial', 'precio', 'actual']) + "\n\n";
         csv += "## MOVIMIENTOS\n" + toCSV(m, ['id', 'productoId', 'productoNombre', 'unidad', 'precio', 'tipo', 'cantidad', 'valorAntes', 'valorDespues', 'observaciones', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']) + "\n\n";
         csv += "## VENTAS\n" + toCSV(v, ['id', 'ventaId', 'cliente', 'productoId', 'productoNombre', 'unidad', 'cantidadVendida', 'precio', 'importe', 'valorAntes', 'valorDespues', 'dineroRecibido', 'cambio', 'observaciones', 'fecha', 'hora', 'cambioSinFondos', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']) + "\n\n";
         csv += "## MOVIMIENTOS_DINERO\n" + toCSV(md, ['id', 'tipo', 'cantidad', 'concepto', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']) + "\n\n";
         csv += "## CAJA\n" + toCSV(caja, ['denominacion', 'cantidad']) + "\n\n";
         csv += "## CONFIG\n" + toCSV(cfg, ['clave', 'valor']) + "\n\n";
-        csv += "## CIERRES\n" + toCSV(cie, ['id', 'fecha', 'hora', 'usuario', 'ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos', 'detalle']) + "\n";
+        csv += "## CIERRES\n" + toCSV(cie, ['id', 'fecha', 'hora', 'usuario', 'ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos', 'detalle', 'tieneDetalle']) + "\n\n";
+        csv += "## CIERRES_DETALLE\n" + toCSV(cdet, ['id', 'cierreId', 'n', 'datos']) + "\n";
 
         const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csv], { type: "text/csv;charset=utf-8" });
         const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nombreArchivoTimestamp(prefijo || "SistemaCompleto") + ".csv"; a.click();
@@ -1626,7 +1698,7 @@
         reader.onload = async (e) => {
             try {
                 const sections = e.target.result.split(/##\s+/).filter(s => s.trim() !== "");
-                let prods = [], movs = [], vents = [], movsDinero = [], caja = [], cfg = [], cierres = [];
+                let prods = [], movs = [], vents = [], movsDinero = [], caja = [], cfg = [], cierres = [], cdet = [];
                 for (let sec of sections) {
                     const firstLineEnd = sec.indexOf('\n');
                     const tableName = sec.substring(0, firstLineEnd).trim();
@@ -1637,7 +1709,8 @@
                     else if (tableName.startsWith("VENTAS")) vents = parseCSVData(csvContent, ['id', 'ventaId', 'cliente', 'productoId', 'productoNombre', 'unidad', 'cantidadVendida', 'precio', 'importe', 'valorAntes', 'valorDespues', 'dineroRecibido', 'cambio', 'observaciones', 'fecha', 'hora', 'cambioSinFondos', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']);
                     else if (tableName.startsWith("CAJA")) caja = parseCSVData(csvContent, ['denominacion', 'cantidad']);
                     else if (tableName.startsWith("CONFIG")) cfg = parseCSVData(csvContent, ['clave', 'valor']);
-                    else if (tableName.startsWith("CIERRES")) cierres = parseCSVData(csvContent, ['id', 'fecha', 'hora', 'usuario', 'ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos', 'detalle']).map(c => { ['ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos'].forEach(k => c[k] = Number(c[k]) || 0); c.detalle = c.detalle || "[]"; return c; });
+                    else if (tableName.startsWith("CIERRES_DETALLE")) cdet = parseCSVData(csvContent, ['id', 'cierreId', 'n', 'datos']).map(p => { p.n = Number(p.n) || 0; return p; });
+                    else if (tableName.startsWith("CIERRES")) cierres = parseCSVData(csvContent, ['id', 'fecha', 'hora', 'usuario', 'ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos', 'detalle', 'tieneDetalle']).map(c => { ['ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos'].forEach(k => c[k] = Number(c[k]) || 0); c.detalle = c.detalle || "[]"; c.tieneDetalle = c.tieneDetalle === "true"; return c; });
                 }
                 showConfirmModal("Importar Backup", "Reemplazará TODA la base de datos. ¿Continuar?", async () => {
                     if (prods.length > 0) await saveAll("productos", prods);
@@ -1647,6 +1720,7 @@
                     if (caja.length > 0) await saveAll("caja", caja);
                     if (cfg.length > 0) await saveAll("config", cfg);
                     if (cierres.length > 0) await saveAll("cierres", cierres);
+                    if (cdet.length > 0) await saveAll("cierresDet", cdet);
                     await recalcularActuales(); await updateAllViews(); await renderCaja(); alert("Backup restaurado.");
                 });
             } catch (err) { alert("Error procesando CSV: " + err.message); }
@@ -1754,7 +1828,7 @@
         });
         document.getElementById("btnReiniciarSistema").onclick = () => showTextModal("⚠️ Eliminar todo", "Se borrarán TODOS los datos del negocio en todos sus dispositivos: productos, ventas, movimientos, caja, configuración y cierres. Antes se descargará una copia de seguridad. No se puede deshacer.", sesion.negocioNombre, async () => {
             await copiaAntes();
-            for (const c of ["productos", "movimientos", "ventas", "movDinero", "caja", "config", "cierres"]) await saveAll(c, []);
+            for (const c of ["productos", "movimientos", "ventas", "movDinero", "caja", "config", "cierres", "cierresDet"]) await saveAll(c, []);
             carrito = []; renderCarrito(); await updateAllViews(); await renderCaja();
             alert("Se eliminaron todos los datos del negocio.");
         });
