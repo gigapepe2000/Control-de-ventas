@@ -299,7 +299,7 @@
         <div class="card">
             <h3>🕓 Operaciones recientes (hoy)</h3>
             <p class="small-text">Puedes anular un movimiento registrado por error mientras no se haya iniciado un nuevo día. Queda en el historial marcada como anulada, con quién la anuló y el motivo; no suma en totales, stock ni caja.</p>
-            <table><thead><tr><th>Hora</th><th>Categoría</th><th>Detalle</th><th>Tipo</th><th>Cantidad</th><th>Usuario</th><th></th></tr></thead><tbody id="movRecientesBody"></tbody></table>
+            <table><thead><tr><th>Hora</th><th>Categoría</th><th>Detalle</th><th>Tipo</th><th>Cantidad</th><th>Usuario</th><th>Observaciones / Concepto</th><th></th></tr></thead><tbody id="movRecientesBody"></tbody></table>
         </div>
     </div>
 
@@ -318,7 +318,7 @@
 
         <div class="card">
             <div class="flex-row"><h3>🔄 Movimientos</h3><button class="small-btn secondary" onclick="imprimirSeccion('movimientos')">🖨️</button></div>
-            <table><thead><tr><th>Fecha</th><th>Hora</th><th>Categoría</th><th>Detalle</th><th>Tipo</th><th>Cantidad</th><th>Observ.</th><th>Usuario</th></tr></thead><tbody id="movimientosList"></tbody></table>
+            <table><thead><tr><th>Fecha</th><th>Hora</th><th>Categoría</th><th>Detalle</th><th>Tipo</th><th>Cantidad</th><th>Usuario</th><th>Observaciones / Concepto</th></tr></thead><tbody id="movimientosList"></tbody></table>
             <div class="pagination" id="pagMovs"></div>
         </div>
 
@@ -358,6 +358,7 @@
             <p class="small-text">Pega el código que te entregó el administrador. Si ya hay una licencia, la nueva la reemplaza.</p>
             <textarea id="licCodigo" rows="4" placeholder="LIC1...." style="font-family:monospace; font-size:0.8rem;"></textarea>
             <div class="grid-buttons"><button type="button" class="primary" onclick="activarDesdeTab()">🔑 Activar licencia</button></div>
+            <p id="licMensaje" style="font-weight:800; margin-top:0.8rem;"></p>
         </div>
     </div>
 
@@ -435,7 +436,7 @@
 
 </div>
 
-<div id="loginScreen" class="active"><div id="loginBox"></div><div style="position:fixed; bottom:8px; left:0; right:0; text-align:center; font-size:0.75rem; color:#94a3b8;">Versión 3.3</div></div>
+<div id="loginScreen" class="active"><div id="loginBox"></div><div style="position:fixed; bottom:8px; left:0; right:0; text-align:center; font-size:0.75rem; color:#94a3b8;">Versión 3.4</div></div>
 <div id="printArea"></div>
 
 <div id="modalConfirm" class="modal-overlay">
@@ -443,6 +444,15 @@
         <div class="modal-header"><div class="modal-title" id="modalTitle"></div></div>
         <div class="modal-body" id="modalBody"></div>
         <div class="modal-actions"><button id="modalCancel" class="secondary">❌ Cancelar</button><button id="modalOk" class="danger">✅ Confirmar</button></div>
+    </div>
+</div>
+
+<div id="modalGeneral" class="modal-overlay" style="z-index:10001;">
+    <div class="modal-box">
+        <div class="modal-header"><div class="modal-title" id="mgTitulo"></div></div>
+        <div class="modal-body" id="mgCuerpo"></div>
+        <div id="mgCampo" style="margin-bottom:1.25rem; display:none;"><label id="mgEtiqueta"></label><input id="mgInput" autocomplete="off"></div>
+        <div class="modal-actions"><button id="mgCancel" class="secondary">Cancelar</button><button id="mgOk" class="primary">Aceptar</button></div>
     </div>
 </div>
 
@@ -489,14 +499,13 @@
                 if (!db.objectStoreNames.contains("cierresDet")) db.createObjectStore("cierresDet", { keyPath: "id" });
             };
             req.onblocked = () => {
-                alert("Hay otra pestaña abierta con esta misma herramienta y no se puede actualizar la base de datos. Cierra las demás pestañas y recarga esta página.");
+                avisar("Hay otra pestaña abierta con esta misma herramienta y no se puede actualizar la base de datos. Cierra las demás pestañas y recarga esta página.");
             };
             req.onsuccess = () => {
                 dbConnection = req.result;
                 dbConnection.onversionchange = () => {
                     dbConnection.close();
                     dbConnection = null;
-                    alert("La base de datos se actualizó desde otra pestaña. Esta página se recargará.");
                     location.reload();
                 };
                 resolve(dbConnection);
@@ -641,6 +650,27 @@
         document.getElementById("modalOk").onclick = () => { closeModal(); onOk(); };
     }
 
+    // --- Cuadros de diálogo propios (reemplazan alert/confirm/prompt del navegador) ---
+    let colaDialogos = Promise.resolve();
+    function mostrarDialogo(o) {
+        return new Promise(resolve => {
+            const modal = document.getElementById("modalGeneral"), ok = document.getElementById("mgOk"), cancel = document.getElementById("mgCancel"), input = document.getElementById("mgInput");
+            document.getElementById("mgTitulo").innerText = o.titulo || "Sistema de Ventas"; document.getElementById("mgCuerpo").innerText = o.mensaje || "";
+            const campo = document.getElementById("mgCampo"); campo.style.display = o.campo ? "" : "none";
+            if (o.campo) { document.getElementById("mgEtiqueta").innerText = o.campo.etiqueta || ""; input.type = o.campo.tipo || "text"; input.value = ""; }
+            ok.innerText = o.ok || "Aceptar"; cancel.style.display = o.cancel ? "" : "none"; cancel.innerText = o.cancel || "";
+            const cerrar = v => { modal.classList.remove("active"); ok.onclick = cancel.onclick = input.onkeydown = null; resolve(v); };
+            ok.onclick = () => cerrar(o.campo ? input.value : true);
+            cancel.onclick = () => cerrar(o.campo ? null : false);
+            modal.classList.add("active");
+            if (o.campo) { input.focus(); input.onkeydown = e => { if (e.key === "Enter") ok.click(); }; } else ok.focus();
+        });
+    }
+    function dialogo(o) { const p = colaDialogos.then(() => mostrarDialogo(o)); colaDialogos = p.catch(() => {}); return p; }
+    const avisar = (mensaje, titulo) => dialogo({ titulo, mensaje });
+    const confirmar = (mensaje, o = {}) => dialogo({ titulo: o.titulo || "Confirmar", mensaje, ok: o.ok || "Aceptar", cancel: o.cancel || "Cancelar" });
+    const pedirTexto = (mensaje, o = {}) => dialogo({ titulo: o.titulo || "Escribe", mensaje, ok: o.ok || "Aceptar", cancel: "Cancelar", campo: { tipo: o.tipo || "text", etiqueta: o.etiqueta || "" } });
+
     function showTextModal(title, message, esperado, onOk) {
         const modal = document.getElementById("modalTexto"), input = document.getElementById("modalTextoInput"), ok = document.getElementById("modalTextoOk");
         const igual = () => String(input.value).trim().toLowerCase() === String(esperado).trim().toLowerCase();
@@ -771,14 +801,14 @@
         const texto = document.getElementById("ventaProductoInput").value.trim();
         const cantidad = parseFloat(document.getElementById("ventaCantidadInput").value);
         const productoId = resolverProductoIdPorTexto(texto);
-        if (!productoId) { alert("Selecciona un producto válido de la lista de sugerencias"); return; }
-        if (isNaN(cantidad) || cantidad <= 0) { alert("Ingresa una cantidad mayor a 0"); return; }
+        if (!productoId) { avisar("Selecciona un producto válido de la lista de sugerencias"); return; }
+        if (isNaN(cantidad) || cantidad <= 0) { avisar("Ingresa una cantidad mayor a 0"); return; }
         const prods = await getAll("productos");
         const p = prods.find(x => x.id === productoId);
         if (!p) return;
         const existente = carrito.find(i => i.productoId === productoId);
         const cantidadTotalDeseada = (existente ? existente.cantidad : 0) + cantidad;
-        if (cantidadTotalDeseada > p.actual) { alert(`Stock insuficiente. Disponible: ${p.actual} ${p.unidad}`); return; }
+        if (cantidadTotalDeseada > p.actual) { avisar(`Stock insuficiente. Disponible: ${p.actual} ${p.unidad}`); return; }
         if (existente) { existente.cantidad += cantidad; existente.subtotal = existente.cantidad * existente.precio; }
         else { carrito.push({ productoId: p.id, productoNombre: p.nombre, unidad: p.unidad, precio: p.precio, cantidad, subtotal: cantidad * p.precio }); }
         document.getElementById("ventaProductoInput").value = "";
@@ -818,7 +848,7 @@
         document.getElementById("avisoCambio").innerHTML = h;
     }
     window.entradaRapida = () => showPromptModal("Ingresar dinero a la caja", "¿Cuánto efectivo ingresas (por ejemplo, sencillo prestado)?", 0, async (val) => {
-        try { await registrarMovimientoDinero("entrada", val, "Ingreso rápido para cambio"); } catch (e) { alert(e.message); }
+        try { await registrarMovimientoDinero("entrada", val, "Ingreso rápido para cambio"); } catch (e) { avisar(e.message); }
     });
 
     function vaciarVenta() {
@@ -831,24 +861,24 @@
     }
 
     async function procesarVenta(confirmado) {
-        if (carrito.length === 0) { alert("Agrega al menos un producto al carrito"); return; }
+        if (carrito.length === 0) { avisar("Agrega al menos un producto al carrito"); return; }
         const total = carrito.reduce((s, i) => s + i.subtotal, 0);
         const dineroRecibidoTexto = document.getElementById("ventaDineroRecibido").value;
         if (dineroRecibidoTexto === "" || dineroRecibidoTexto === null) {
-            alert("Debes ingresar el dinero recibido antes de cobrar la venta.");
+            avisar("Debes ingresar el dinero recibido antes de cobrar la venta.");
             document.getElementById("ventaDineroRecibido").focus();
             return;
         }
         const dineroRecibido = parseFloat(dineroRecibidoTexto);
         if (isNaN(dineroRecibido) || dineroRecibido < total) {
-            alert(`El dinero recibido (${fmtMoney(dineroRecibido||0)}) no puede ser menor al total de la venta (${fmtMoney(total)}).`);
+            avisar(`El dinero recibido (${fmtMoney(dineroRecibido||0)}) no puede ser menor al total de la venta (${fmtMoney(total)}).`);
             document.getElementById("ventaDineroRecibido").focus();
             return;
         }
         let prods = await getAll("productos");
         for (const item of carrito) {
             const p = prods.find(x => x.id === item.productoId);
-            if (!p || p.actual < item.cantidad) { alert(`Stock insuficiente para ${item.productoNombre}`); return; }
+            if (!p || p.actual < item.cantidad) { avisar(`Stock insuficiente para ${item.productoNombre}`); return; }
         }
         const cambioPrevisto = dineroRecibido - total;
         const efectivoPrevio = Math.max(await getEfectivoEnCaja(), 0);
@@ -882,7 +912,7 @@
 
         vaciarVenta();
         await updateAllViews();
-        alert(`Venta registrada.\nTotal: ${fmtMoney(total)}\nCambio a entregar: ${fmtMoney(cambio)}`);
+        avisar(`Venta registrada.\nTotal: ${fmtMoney(total)}\nCambio a entregar: ${fmtMoney(cambio)}`);
     }
 
     // --- OPERACIONES RECIENTES (eliminar sin dejar rastro, solo del día actual) ---
@@ -890,10 +920,10 @@
         const grupos = await getVentasGrupos();
         document.getElementById("ventaRecientesBody").innerHTML = grupos.map(g => `<tr${g.anulado ? ' class="anulada"' : ''}><td>${g.hora}</td><td>${escapeHtml(g.cliente || '-')}</td><td>${escapeHtml(g.productos.join(', '))}</td><td>${fmtMoney(g.importe)}</td><td>${celdaUsuario(g)}</td><td>${g.anulado ? '🚫' : `<button class="small-btn danger" onclick="eliminarVenta('${g.ventaId}')">Anular</button>`}</td></tr>`).join("");
     }
-    function pedirMotivo(texto) {
-        const m = prompt(texto + "\n\nEscribe el motivo de la anulación (obligatorio):");
+    async function pedirMotivo(texto) {
+        const m = await pedirTexto(texto + "\n\nEscribe el motivo de la anulación (obligatorio).", { titulo: "Anular", etiqueta: "Motivo", ok: "Anular" });
         if (m === null) return null;
-        if (!m.trim()) { alert("El motivo es obligatorio. No se anuló nada."); return null; }
+        if (!m.trim()) { avisar("El motivo es obligatorio. No se anuló nada."); return null; }
         return m.trim();
     }
     function marcarAnulada(o, motivo) {
@@ -906,8 +936,8 @@
         if (!lineas.length) return;
         const impVenta = lineas.reduce((a, l) => a + l.importe, 0);
         const dispCaja = await getEfectivoEnCaja();
-        if (impVenta > dispCaja + 0.005) { alert(`No se puede anular esta venta: dejaría la caja en negativo (en caja hay ${fmtMoney(Math.max(dispCaja, 0))} y la venta es de ${fmtMoney(impVenta)}). Registra antes una entrada de dinero.`); return; }
-        const motivo = pedirMotivo(`Anular la venta de ${fmtMoney(impVenta)}. Se devuelve el stock y se resta de la caja.`);
+        if (impVenta > dispCaja + 0.005) { avisar(`No se puede anular esta venta: dejaría la caja en negativo (en caja hay ${fmtMoney(Math.max(dispCaja, 0))} y la venta es de ${fmtMoney(impVenta)}). Registra antes una entrada de dinero.`); return; }
+        const motivo = await pedirMotivo(`Anular la venta de ${fmtMoney(impVenta)}. Se devuelve el stock y se resta de la caja.`);
         if (motivo === null) return;
         lineas.forEach(l => marcarAnulada(l, motivo));
         await saveAll("ventas", vents); await recalcularActuales(); await updateAllViews();
@@ -922,9 +952,9 @@
         ].sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora));
         document.getElementById("movRecientesBody").innerHTML = combos.map(m => {
             if (m.categoria === 'producto') {
-                return `<tr${m.anulado ? ' class="anulada"' : ''}><td>${m.hora}</td><td>Producto</td><td>${escapeHtml(m.productoNombre)}</td><td>${m.tipo === 'entrada' ? 'Entrada' : 'Salida'}</td><td>${m.cantidad}</td><td>${celdaUsuario(m)}</td><td>${m.anulado ? '🚫' : `<button class="small-btn danger" onclick="eliminarMovimiento('${m.id}','producto')">Anular</button>`}</td></tr>`;
+                return `<tr${m.anulado ? ' class="anulada"' : ''}><td>${m.hora}</td><td>Producto</td><td>${escapeHtml(m.productoNombre)}</td><td>${m.tipo === 'entrada' ? 'Entrada' : 'Salida'}</td><td>${m.cantidad}</td><td>${celdaUsuario(m)}</td><td>${escapeHtml(m.observaciones || '')}</td><td>${m.anulado ? '🚫' : `<button class="small-btn danger" onclick="eliminarMovimiento('${m.id}','producto')">Anular</button>`}</td></tr>`;
             }
-            return `<tr${m.anulado ? ' class="anulada"' : ''}><td>${m.hora}</td><td>Dinero</td><td>${escapeHtml(m.concepto)}</td><td>${m.tipo === 'entrada' ? 'Entrada' : 'Salida'}</td><td>${fmtMoney(m.cantidad)}</td><td>${celdaUsuario(m)}</td><td>${m.anulado ? '🚫' : `<button class="small-btn danger" onclick="eliminarMovimiento('${m.id}','dinero')">Anular</button>`}</td></tr>`;
+            return `<tr${m.anulado ? ' class="anulada"' : ''}><td>${m.hora}</td><td>Dinero</td><td></td><td>${m.tipo === 'entrada' ? 'Entrada' : 'Salida'}</td><td>${fmtMoney(m.cantidad)}</td><td>${celdaUsuario(m)}</td><td>${escapeHtml(m.concepto || '')}</td><td>${m.anulado ? '🚫' : `<button class="small-btn danger" onclick="eliminarMovimiento('${m.id}','dinero')">Anular</button>`}</td></tr>`;
         }).join("");
     }
     window.eliminarMovimiento = async (id, categoria) => {
@@ -933,13 +963,13 @@
         if (!m || m.anulado) return;
         if (categoria === 'dinero' && m.tipo === "entrada") {
             const disp = await getEfectivoEnCaja();
-            if (m.cantidad > disp + 0.005) { alert(`No se puede anular esta entrada: dejaría la caja en negativo (en caja hay ${fmtMoney(Math.max(disp, 0))} y la entrada es de ${fmtMoney(m.cantidad)}).`); return; }
+            if (m.cantidad > disp + 0.005) { avisar(`No se puede anular esta entrada: dejaría la caja en negativo (en caja hay ${fmtMoney(Math.max(disp, 0))} y la entrada es de ${fmtMoney(m.cantidad)}).`); return; }
         }
         if (categoria === 'producto' && m.tipo === "entrada") {
             const p = (await getAll("productos")).find(x => x.id === m.productoId);
-            if (p && p.actual - m.cantidad < 0) { alert(`No se puede anular esta entrada: dejaría el stock de ${p.nombre} en negativo (hay ${p.actual}).`); return; }
+            if (p && p.actual - m.cantidad < 0) { avisar(`No se puede anular esta entrada: dejaría el stock de ${p.nombre} en negativo (hay ${p.actual}).`); return; }
         }
-        const motivo = pedirMotivo(categoria === 'producto' ? `Anular el movimiento de ${m.productoNombre}.` : `Anular el movimiento de dinero "${m.concepto}" por ${fmtMoney(m.cantidad)}.`);
+        const motivo = await pedirMotivo(categoria === 'producto' ? `Anular el movimiento de ${m.productoNombre}.` : `Anular el movimiento de dinero "${m.concepto}" por ${fmtMoney(m.cantidad)}.`);
         if (motivo === null) return;
         marcarAnulada(m, motivo);
         await saveAll(store, rows); await recalcularActuales(); await updateAllViews();
@@ -1087,8 +1117,8 @@
             const r = await api("/api/yo"), c = cuentasLeer();
             if (c[sesion.correo]) { c[sesion.correo].perfil = r.perfil; LS.set("ventas_cuentas", c); }
             if (r.perfil.negocio) { licSrvGuardar(r.perfil.negocio.id, r.perfil.negocio.lic_hasta || ""); sesion.negocio = r.perfil.negocio; }
-            if (r.perfil.rol !== sesion.rol) { alert("Tu rol cambió. Vuelve a entrar."); cerrarSesionLocal(); }
-        } catch (e) { if (e.estado === 401) { alert("Tu usuario fue desactivado o la sesión venció. Vuelve a entrar con conexión."); cerrarSesionLocal(); } }
+            if (r.perfil.rol !== sesion.rol) { await avisar("Tu rol cambió. Vuelve a entrar."); cerrarSesionLocal(); }
+        } catch (e) { if (e.estado === 401) { await avisar("Tu usuario fue desactivado o la sesión venció. Vuelve a entrar con conexión."); cerrarSesionLocal(); } }
     }
     function aplicarRol() {
         const r = ROLES[sesion.rol];
@@ -1121,7 +1151,7 @@
         const hayDatos = (await Promise.all(cols.map(getAll))).some(a => a.length);
         if (dueno && pend > 0) { mostrarLogin(`Este dispositivo tiene ${pend} operaciones sin enviar de otro negocio. Conéctalo a internet con ese negocio para sincronizarlas antes de cambiar.`); return false; }
         if (!dueno && hayDatos) {
-            if (confirm("Hay datos guardados en este dispositivo de antes de conectar con el servidor.\n\nAceptar = subirlos a este negocio.\nCancelar = borrarlos y empezar limpio.")) await encolarTodo();
+            if (await confirmar("Hay datos guardados en este dispositivo de antes de conectar con el servidor.\n\n¿Quieres subirlos a este negocio o borrarlos y empezar limpio?", { titulo: "Datos anteriores", ok: "Subirlos al negocio", cancel: "Borrarlos y empezar limpio" })) await encolarTodo();
             else await borrarDatosLocales();
         } else if (dueno) await borrarDatosLocales();
         await syncSet("negocio", sesion.negocioId);
@@ -1218,27 +1248,27 @@
         }).join("") : `<div class="card"><p class="small-text">Aún no hay negocios. Crea el primero arriba.</p></div>`;
     }
     window.renderUsuarios = renderUsuarios;
-    async function accionAdmin(ruta, cuerpo, ok) { try { await api(ruta, cuerpo); if (ok) ok(); await renderUsuarios(); } catch (e) { alert(e.message); } }
+    async function accionAdmin(ruta, cuerpo, ok) { try { await api(ruta, cuerpo); if (ok) ok(); await renderUsuarios(); } catch (e) { avisar(e.message); } }
     window.agregarNegocio = async () => {
-        const nombre = $id("nuevoNegocio").value.trim(); if (!nombre) return alert("Escribe el nombre del negocio.");
+        const nombre = $id("nuevoNegocio").value.trim(); if (!nombre) { avisar("Escribe el nombre del negocio."); return; }
         await accionAdmin("/api/admin/negocio", { nombre }, () => { $id("nuevoNegocio").value = ""; });
     };
     window.agregarUsuario = async () => {
         const negocio_id = $id("usNegocio").value, rol = $id("usRol").value, nombre = $id("usNombre").value.trim(), correo = norm($id("usCorreo").value), pass = $id("usPin").value;
-        if (!negocio_id) return alert("Primero crea un negocio.");
-        if (!nombre || !/^\S+@\S+\.\S+$/.test(correo)) return alert("Escribe un nombre y un correo válido.");
-        if (pass.length < 8) return alert("La contraseña debe tener al menos 8 caracteres.");
-        try { await accionAdmin("/api/admin/usuario", { negocio_id, rol, nombre, correo, secreto: await derivarSecreto(pass, correo) }, () => { ["usNombre", "usCorreo", "usPin"].forEach(i => $id(i).value = ""); }); } catch (e) { alert(e.message); }
+        if (!negocio_id) { avisar("Primero crea un negocio."); return; }
+        if (!nombre || !/^\S+@\S+\.\S+$/.test(correo)) { avisar("Escribe un nombre y un correo válido."); return; }
+        if (pass.length < 8) { avisar("La contraseña debe tener al menos 8 caracteres."); return; }
+        try { await accionAdmin("/api/admin/usuario", { negocio_id, rol, nombre, correo, secreto: await derivarSecreto(pass, correo) }, () => { ["usNombre", "usCorreo", "usPin"].forEach(i => $id(i).value = ""); }); } catch (e) { avisar(e.message); }
     };
     window.cambiarClaveUsuario = async (id) => {
         const u = usuariosCache.find(x => x.id === id); if (!u) return;
-        const pass = prompt(`Nueva contraseña para ${u.nombre} (mínimo 8 caracteres):`);
+        const pass = await pedirTexto(`Nueva contraseña para ${u.nombre} (mínimo 8 caracteres).`, { titulo: "Cambiar contraseña", etiqueta: "Contraseña nueva", tipo: "password", ok: "Cambiar" });
         if (pass === null) return;
-        if (pass.length < 8) return alert("La contraseña debe tener al menos 8 caracteres.");
-        try { await api("/api/admin/usuario/clave", { id, secreto: await derivarSecreto(pass, u.correo) }); alert("Contraseña actualizada."); } catch (e) { alert(e.message); }
+        if (pass.length < 8) { avisar("La contraseña debe tener al menos 8 caracteres."); return; }
+        try { await api("/api/admin/usuario/clave", { id, secreto: await derivarSecreto(pass, u.correo) }); avisar("Contraseña actualizada."); } catch (e) { avisar(e.message); }
     };
     window.cambiarRolUsuario = async (id, rol) => {
-        try { await api("/api/admin/usuario/rol", { id, rol }); } catch (e) { alert(e.message); }
+        try { await api("/api/admin/usuario/rol", { id, rol }); } catch (e) { avisar(e.message); }
         renderUsuarios();
     };
     window.usuarioActivo = (id, activo) => accionAdmin("/api/admin/usuario/activo", { id, activo });
@@ -1361,9 +1391,12 @@
     }
     window.activarDesdeTab = async () => {
         const r = await activarCodigo($id("licCodigo").value, sesion.rol === "admin" ? null : sesion.negocio);
-        if (!r.ok) return alert(r.error);
+        const lm = $id("licMensaje");
+        if (!r.ok) { lm.style.color = "#b91c1c"; lm.textContent = "⛔ " + r.error; return; }
         $id("licCodigo").value = "";
-        alert(`Licencia activada para ${r.nombre} hasta ${fmtFecha(r.d.v)}.` + (r.local ? "\nSe enviará al servidor cuando haya conexión." : ""));
+        const txt = `Licencia activada para ${r.nombre} hasta ${fmtFecha(r.d.v)}.` + (r.local ? " Se enviará al servidor cuando haya conexión." : "");
+        lm.style.color = "#15803d"; lm.textContent = "✅ " + txt;
+        avisar(txt, "Licencia activada");
         await renderLicencia(); refrescarAvisoLicencia();
     };
 
@@ -1438,7 +1471,7 @@
         const movsDinero = listaDin || await getAll("movDinero");
         const combinados = [
             ...movs.map(m => ({ fecha: m.fecha, hora: m.hora, categoria: "Producto", detalle: `${m.productoNombre} (${m.unidad})`, tipo: m.tipo === "entrada" ? "Entrada" : "Salida", cantidad: String(m.cantidad), observaciones: m.observaciones || "", usuario: m.usuario || "", anulado: !!m.anulado, anuladoPor: m.anuladoPor || "", motivo: m.motivo || "" })),
-            ...movsDinero.map(m => ({ fecha: m.fecha, hora: m.hora, categoria: "Dinero", detalle: m.concepto, tipo: m.tipo === "entrada" ? "Entrada" : "Salida", cantidad: fmtMoney(m.cantidad), observaciones: "", usuario: m.usuario || "", anulado: !!m.anulado, anuladoPor: m.anuladoPor || "", motivo: m.motivo || "" }))
+            ...movsDinero.map(m => ({ fecha: m.fecha, hora: m.hora, categoria: "Dinero", detalle: "", tipo: m.tipo === "entrada" ? "Entrada" : "Salida", cantidad: fmtMoney(m.cantidad), observaciones: m.concepto || "", usuario: m.usuario || "", anulado: !!m.anulado, anuladoPor: m.anuladoPor || "", motivo: m.motivo || "" }))
         ];
         return combinados.sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora));
     }
@@ -1458,7 +1491,7 @@
         return `<tr${g.anulado ? ' class="anulada"' : ''}><td>${g.fecha}</td><td>${g.hora}</td><td>${escapeHtml(g.cliente || '-')}</td><td>${escapeHtml(g.productos.join(', '))}</td><td>${fmtMoney(g.importe)}</td><td>${fmtMoney(g.dineroRecibido || 0)}</td><td>${fmtMoney(g.cambio || 0)}${g.sinFondos > 0 ? ` <span title="Faltaron ${fmtMoney(g.sinFondos)} en caja para el cambio">⚠️</span>` : ""}</td><td>${celdaUsuario(g)}</td></tr>`;
     }
     function movRowHTML(m) {
-        return `<tr${m.anulado ? ' class="anulada"' : ''}><td>${m.fecha}</td><td>${m.hora}</td><td>${m.categoria}</td><td>${escapeHtml(m.detalle)}</td><td>${m.tipo}</td><td>${m.cantidad}</td><td>${escapeHtml(m.observaciones || '')}</td><td>${celdaUsuario(m)}</td></tr>`;
+        return `<tr${m.anulado ? ' class="anulada"' : ''}><td>${m.fecha}</td><td>${m.hora}</td><td>${m.categoria}</td><td>${escapeHtml(m.detalle)}</td><td>${m.tipo}</td><td>${m.cantidad}</td><td>${celdaUsuario(m)}</td><td>${escapeHtml(m.observaciones || '')}</td></tr>`;
     }
     function ipvRowHTML(r) {
         return `<tr><td>${escapeHtml(r.nombre)}</td><td>${escapeHtml(r.unidad)}</td><td>${r.inicial}</td><td>${r.movNeto}</td><td>${r.venTot}</td><td>${fmtMoney(r.importe)}</td><td>${r.actual}</td></tr>`;
@@ -1539,7 +1572,7 @@
     }
     function tablasDetalle(grupos, movs, ipv) {
         return `<h3>🛒 Ventas (${grupos.length})</h3><div class="detalle-scroll"><table><thead><tr><th>Fecha</th><th>Hora</th><th>Cliente</th><th>Productos</th><th>Importe</th><th>Recibido</th><th>Cambio</th><th>Usuario</th></tr></thead><tbody>${grupos.map(ventaRowHTML).join("") || '<tr><td colspan="8">Sin ventas</td></tr>'}</tbody></table></div>`
-            + `<h3>🔁 Movimientos (${movs.length})</h3><div class="detalle-scroll"><table><thead><tr><th>Fecha</th><th>Hora</th><th>Categoría</th><th>Detalle</th><th>Tipo</th><th>Cantidad</th><th>Observ.</th><th>Usuario</th></tr></thead><tbody>${movs.map(movRowHTML).join("") || '<tr><td colspan="8">Sin movimientos</td></tr>'}</tbody></table></div>`
+            + `<h3>🔁 Movimientos (${movs.length})</h3><div class="detalle-scroll"><table><thead><tr><th>Fecha</th><th>Hora</th><th>Categoría</th><th>Detalle</th><th>Tipo</th><th>Cantidad</th><th>Usuario</th><th>Observaciones / Concepto</th></tr></thead><tbody>${movs.map(movRowHTML).join("") || '<tr><td colspan="8">Sin movimientos</td></tr>'}</tbody></table></div>`
             + `<h3>📦 IPV</h3><table><thead><tr><th>Producto</th><th>Unid</th><th>Ini</th><th>Mov(Neto)</th><th>Ven(Tot)</th><th>Importe</th><th>Actual</th></tr></thead><tbody>${ipv.map(ipvRowHTML).join("") || '<tr><td colspan="7">Sin datos</td></tr>'}</tbody></table>`;
     }
     async function armarDetalle(c) {
@@ -1625,7 +1658,7 @@
         } else if (tipo === 'movimientos') {
             const movs = await getMovimientosCombinados();
             prefijo = "Movimientos";
-            html = `<h2>Resumen de Movimientos</h2><p class="print-meta">Generado: ${fechaHoraTexto()}</p><table><thead><tr><th>Fecha</th><th>Hora</th><th>Categoría</th><th>Detalle</th><th>Tipo</th><th>Cantidad</th><th>Observ.</th><th>Usuario</th></tr></thead><tbody>${movs.map(movRowHTML).join("")}</tbody></table>`;
+            html = `<h2>Resumen de Movimientos</h2><p class="print-meta">Generado: ${fechaHoraTexto()}</p><table><thead><tr><th>Fecha</th><th>Hora</th><th>Categoría</th><th>Detalle</th><th>Tipo</th><th>Cantidad</th><th>Usuario</th><th>Observaciones / Concepto</th></tr></thead><tbody>${movs.map(movRowHTML).join("")}</tbody></table>`;
         } else if (tipo === 'ipv') {
             const rows = await getIPVRows();
             const totalIPV = rows.reduce((s, r) => s + r.importe, 0);
@@ -1650,7 +1683,7 @@
         const totalIPV = rows.reduce((s, r) => s + r.importe, 0);
         const html = `
             <h2>Resumen de Ventas</h2><p class="print-meta">Generado: ${fechaHoraTexto()}</p><table><thead><tr><th>Fecha</th><th>Hora</th><th>Cliente</th><th>Productos</th><th>Importe</th><th>Recibido</th><th>Cambio</th><th>Usuario</th></tr></thead><tbody>${grupos.map(ventaRowHTML).join("")}</tbody></table>
-            <h2>Resumen de Movimientos</h2><p class="print-meta">Generado: ${fechaHoraTexto()}</p><table><thead><tr><th>Fecha</th><th>Hora</th><th>Categoría</th><th>Detalle</th><th>Tipo</th><th>Cantidad</th><th>Observ.</th><th>Usuario</th></tr></thead><tbody>${movs.map(movRowHTML).join("")}</tbody></table>
+            <h2>Resumen de Movimientos</h2><p class="print-meta">Generado: ${fechaHoraTexto()}</p><table><thead><tr><th>Fecha</th><th>Hora</th><th>Categoría</th><th>Detalle</th><th>Tipo</th><th>Cantidad</th><th>Usuario</th><th>Observaciones / Concepto</th></tr></thead><tbody>${movs.map(movRowHTML).join("")}</tbody></table>
             <h2>IPV - Inventario y Productos Vendidos</h2><p class="print-meta">Generado: ${fechaHoraTexto()}</p><p class="print-total">Importe total vendido: ${fmtMoney(totalIPV)}</p><table><thead><tr><th>Producto</th><th>Unid</th><th>Ini</th><th>Mov(Neto)</th><th>Ven(Tot)</th><th>Importe</th><th>Actual</th></tr></thead><tbody>${rows.map(ipvRowHTML).join("")}</tbody></table>
         `;
         imprimirConTitulo("ResumenGeneral", html);
@@ -1670,9 +1703,9 @@
             try {
                 const prods = parseCSVData(e.target.result, ['id', 'nombre', 'unidad', 'inicial', 'precio', 'actual']);
                 showConfirmModal("Importar Productos", "Se reemplazarán los productos. ¿Continuar?", async () => {
-                    await saveAll("productos", prods); await recalcularActuales(); await updateAllViews(); alert("Productos importados.");
+                    await saveAll("productos", prods); await recalcularActuales(); await updateAllViews(); avisar("Productos importados.");
                 });
-            } catch (err) { alert("Error procesando CSV: " + err.message); }
+            } catch (err) { avisar("Error procesando CSV: " + err.message); }
         };
         reader.readAsText(file, 'UTF-8');
     }
@@ -1721,9 +1754,9 @@
                     if (cfg.length > 0) await saveAll("config", cfg);
                     if (cierres.length > 0) await saveAll("cierres", cierres);
                     if (cdet.length > 0) await saveAll("cierresDet", cdet);
-                    await recalcularActuales(); await updateAllViews(); await renderCaja(); alert("Backup restaurado.");
+                    await recalcularActuales(); await updateAllViews(); await renderCaja(); avisar("Backup restaurado.");
                 });
-            } catch (err) { alert("Error procesando CSV: " + err.message); }
+            } catch (err) { avisar("Error procesando CSV: " + err.message); }
         };
         reader.readAsText(file, 'UTF-8');
     }
@@ -1753,14 +1786,14 @@
             try {
                 const texto = document.getElementById("movProductoInput").value.trim();
                 const productoId = resolverProductoIdPorTexto(texto);
-                if (!productoId) { alert("Selecciona un producto válido de la lista de sugerencias"); return; }
+                if (!productoId) { avisar("Selecciona un producto válido de la lista de sugerencias"); return; }
                 await registrarMovimiento(productoId, document.getElementById("movTipo").value, document.getElementById("movCantidad").value, document.getElementById("movObservaciones").value);
                 e.target.reset();
-            } catch (err) { alert(err.message); }
+            } catch (err) { avisar(err.message); }
         });
 
         document.getElementById("movimientoDineroForm").addEventListener("submit", async (e) => {
-            e.preventDefault(); try { await registrarMovimientoDinero(document.getElementById("movDineroTipo").value, document.getElementById("movDineroCantidad").value, document.getElementById("movDineroConcepto").value); e.target.reset(); } catch (err) { alert(err.message); }
+            e.preventDefault(); try { await registrarMovimientoDinero(document.getElementById("movDineroTipo").value, document.getElementById("movDineroCantidad").value, document.getElementById("movDineroConcepto").value); e.target.reset(); } catch (err) { avisar(err.message); }
         });
 
         // Ventas (carrito)
@@ -1780,7 +1813,7 @@
         // Caja
         document.getElementById("btnAgregarDenominacion").addEventListener("click", async () => {
             const val = parseFloat(document.getElementById("nuevaDenominacion").value);
-            if (!val || val <= 0) { alert("Ingresa un valor válido"); return; }
+            if (!val || val <= 0) { avisar("Ingresa un valor válido"); return; }
             let rows = await getAll("caja");
             if (!rows.some(r => r.denominacion === val)) rows.push({ denominacion: val, cantidad: 0 });
             await saveAll("caja", rows);
@@ -1802,7 +1835,7 @@
             const total = rows.reduce((s, r) => s + r.cantidad * r.denominacion, 0);
             await setConfig("efectivoInicial", total);
             await actualizarDashboard();
-            alert(`Efectivo inicial guardado: ${fmtMoney(total)}`);
+            avisar(`Efectivo inicial guardado: ${fmtMoney(total)}`);
         }));
 
         // Resúmenes
@@ -1830,7 +1863,7 @@
             await copiaAntes();
             for (const c of ["productos", "movimientos", "ventas", "movDinero", "caja", "config", "cierres", "cierresDet"]) await saveAll(c, []);
             carrito = []; renderCarrito(); await updateAllViews(); await renderCaja();
-            alert("Se eliminaron todos los datos del negocio.");
+            avisar("Se eliminaron todos los datos del negocio.");
         });
     });
 </script>
