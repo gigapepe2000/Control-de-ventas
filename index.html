@@ -436,7 +436,7 @@
 
 </div>
 
-<div id="loginScreen" class="active"><div id="loginBox"></div><div style="position:fixed; bottom:8px; left:0; right:0; text-align:center; font-size:0.75rem; color:#94a3b8;">Versión 3.4</div></div>
+<div id="loginScreen" class="active"><div id="loginBox"></div><div style="position:fixed; bottom:8px; left:0; right:0; text-align:center; font-size:0.75rem; color:#94a3b8;">Versión 3.5</div></div>
 <div id="printArea"></div>
 
 <div id="modalConfirm" class="modal-overlay">
@@ -918,8 +918,9 @@
     // --- OPERACIONES RECIENTES (eliminar sin dejar rastro, solo del día actual) ---
     async function renderOperacionesRecientesVenta() {
         const grupos = await getVentasGrupos();
-        document.getElementById("ventaRecientesBody").innerHTML = grupos.map(g => `<tr${g.anulado ? ' class="anulada"' : ''}><td>${g.hora}</td><td>${escapeHtml(g.cliente || '-')}</td><td>${escapeHtml(g.productos.join(', '))}</td><td>${fmtMoney(g.importe)}</td><td>${celdaUsuario(g)}</td><td>${g.anulado ? '🚫' : `<button class="small-btn danger" onclick="eliminarVenta('${g.ventaId}')">Anular</button>`}</td></tr>`).join("");
+        document.getElementById("ventaRecientesBody").innerHTML = grupos.map(g => `<tr${g.anulado ? ' class="anulada"' : ''}><td>${g.hora}</td><td>${escapeHtml(g.cliente || '-')}</td><td>${escapeHtml(g.productos.join(', '))}</td><td>${fmtMoney(g.importe)}</td><td>${celdaUsuario(g)}</td><td>${g.anulado ? '🚫' : !puedeAnular(g) ? '—' : `<button class="small-btn danger" onclick="eliminarVenta('${g.ventaId}')">Anular</button>`}</td></tr>`).join("");
     }
+    const puedeAnular = o => !!sesion && (sesion.rol !== "vendedor" || o.usuarioId === sesion.id);
     async function pedirMotivo(texto) {
         const m = await pedirTexto(texto + "\n\nEscribe el motivo de la anulación (obligatorio).", { titulo: "Anular", etiqueta: "Motivo", ok: "Anular" });
         if (m === null) return null;
@@ -952,9 +953,9 @@
         ].sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora));
         document.getElementById("movRecientesBody").innerHTML = combos.map(m => {
             if (m.categoria === 'producto') {
-                return `<tr${m.anulado ? ' class="anulada"' : ''}><td>${m.hora}</td><td>Producto</td><td>${escapeHtml(m.productoNombre)}</td><td>${m.tipo === 'entrada' ? 'Entrada' : 'Salida'}</td><td>${m.cantidad}</td><td>${celdaUsuario(m)}</td><td>${escapeHtml(m.observaciones || '')}</td><td>${m.anulado ? '🚫' : `<button class="small-btn danger" onclick="eliminarMovimiento('${m.id}','producto')">Anular</button>`}</td></tr>`;
+                return `<tr${m.anulado ? ' class="anulada"' : ''}><td>${m.hora}</td><td>Producto</td><td>${escapeHtml(m.productoNombre)}</td><td>${m.tipo === 'entrada' ? 'Entrada' : 'Salida'}</td><td>${m.cantidad}</td><td>${celdaUsuario(m)}</td><td>${escapeHtml(m.observaciones || '')}</td><td>${m.anulado ? '🚫' : !puedeAnular(m) ? '—' : `<button class="small-btn danger" onclick="eliminarMovimiento('${m.id}','producto')">Anular</button>`}</td></tr>`;
             }
-            return `<tr${m.anulado ? ' class="anulada"' : ''}><td>${m.hora}</td><td>Dinero</td><td></td><td>${m.tipo === 'entrada' ? 'Entrada' : 'Salida'}</td><td>${fmtMoney(m.cantidad)}</td><td>${celdaUsuario(m)}</td><td>${escapeHtml(m.concepto || '')}</td><td>${m.anulado ? '🚫' : `<button class="small-btn danger" onclick="eliminarMovimiento('${m.id}','dinero')">Anular</button>`}</td></tr>`;
+            return `<tr${m.anulado ? ' class="anulada"' : ''}><td>${m.hora}</td><td>Dinero</td><td></td><td>${m.tipo === 'entrada' ? 'Entrada' : 'Salida'}</td><td>${fmtMoney(m.cantidad)}</td><td>${celdaUsuario(m)}</td><td>${escapeHtml(m.concepto || '')}</td><td>${m.anulado ? '🚫' : !puedeAnular(m) ? '—' : `<button class="small-btn danger" onclick="eliminarMovimiento('${m.id}','dinero')">Anular</button>`}</td></tr>`;
         }).join("");
     }
     window.eliminarMovimiento = async (id, categoria) => {
@@ -1127,6 +1128,7 @@
         document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === r.inicio));
         const soloDueno = sesion.rol === "dueno" ? "" : "none", direccion = ["dueno", "jefe"].includes(sesion.rol) ? "" : "none";
         $id("zonaPeligro").style.display = soloDueno;
+        $id("btnImportarBackupCompleto").style.display = soloDueno;
         if (sesion.rol === "admin") renderUsuarios();
         if (sesion.rol !== "vendedor") renderLicencia();
         refrescarAvisoLicencia();
@@ -1163,7 +1165,8 @@
     }
     async function encolarTodo() {
         const ahora = Date.now();
-        for (const s of SYNC_STORES) for (const r of await getAll(s)) { const k = llaveDe(s, r); await rawPut("sync", { clave: `ob:${s}|${k}`, c: s, id: k, data: r, borrado: false, mod: ahora }); }
+        const vedadas = sesion.rol === "vendedor" ? ["productos", "cierres", "cierresDet"] : sesion.rol === "jefe" ? ["ventas", "movimientos", "movDinero"] : [];
+        for (const s of SYNC_STORES) for (const r of vedadas.includes(s) ? [] : await getAll(s)) { const k = llaveDe(s, r); await rawPut("sync", { clave: `ob:${s}|${k}`, c: s, id: k, data: r, borrado: false, mod: ahora }); }
     }
 
     // ----- sincronización -----
@@ -1203,7 +1206,16 @@
                 const todos = await outboxLista(), lote = todos.slice(0, 200), cursor = (await syncGet("cursor")) || 0;
                 const r = await api("/api/sync", { push: lote.map(o => ({ c: o.c, id: o.id, data: o.data, borrado: o.borrado, mod: o.mod })), desde: cursor });
                 for (const o of lote) { const act = await rawGet("sync", o.clave); if (act && act.mod === o.mod) await rawDelete("sync", o.clave); }
-                const cambio = await aplicarRemotos(r.registros);
+                let restaurado = false;
+                if (r.rechazados && r.rechazados.length) {
+                    for (const z of r.rechazados) {
+                        await rawDelete("sync", `ob:${z.c}|${z.id}`);
+                        if (z.actual && !z.actual.borrado) await rawPut(z.c, z.actual.data); else await rawDelete(z.c, z.c === "caja" ? Number(z.id) : z.id);
+                    }
+                    restaurado = true;
+                    avisar(`El servidor no aceptó ${r.rechazados.length} cambio(s): ${[...new Set(r.rechazados.map(z => z.motivo))].join(" ")}\n\nSe restauró la información tal como estaba.`, "Cambio no permitido");
+                }
+                const cambio = (await aplicarRemotos(r.registros)) || restaurado;
                 await syncSet("cursor", r.siguiente);
                 if (r.lic_hasta) licSrvGuardar(sesion.negocioId, r.lic_hasta);
                 if (cambio) { await recalcularActuales(); await updateAllViews(); }
@@ -1459,7 +1471,7 @@
         const vents = lineas || await getAll("ventas");
         const map = {};
         vents.forEach(v => {
-            if (!map[v.ventaId]) map[v.ventaId] = { ventaId: v.ventaId, cliente: v.cliente, fecha: v.fecha, hora: v.hora, productos: [], importe: 0, dineroRecibido: v.dineroRecibido, cambio: v.cambio, sinFondos: Number(v.cambioSinFondos) || 0, usuario: v.usuario || "", anulado: !!v.anulado, anuladoPor: v.anuladoPor || "", motivo: v.motivo || "" };
+            if (!map[v.ventaId]) map[v.ventaId] = { ventaId: v.ventaId, cliente: v.cliente, fecha: v.fecha, hora: v.hora, productos: [], importe: 0, dineroRecibido: v.dineroRecibido, cambio: v.cambio, sinFondos: Number(v.cambioSinFondos) || 0, usuario: v.usuario || "", usuarioId: v.usuarioId || "", anulado: !!v.anulado, anuladoPor: v.anuladoPor || "", motivo: v.motivo || "" };
             map[v.ventaId].productos.push(`${v.productoNombre} x${v.cantidadVendida}`);
             map[v.ventaId].importe += v.importe;
         });
