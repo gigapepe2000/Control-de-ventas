@@ -184,9 +184,10 @@
                 <div class="info-card"><div class="info-label">🛒 Ventas realizadas</div><span id="totalVentas">0</span></div>
                 <div class="info-card"><div class="info-label">🔄 Movimientos</div><span id="totalMovimientos">0</span></div>
                 <div class="info-card"><div class="info-label">💵 Importe en ventas</div><span id="totalImporteVentas">$0.00</span></div>
-                <div class="info-card highlight"><div class="info-label">🧮 Efectivo en caja</div><span id="efectivoCaja">$0.00</span></div>
+                <div class="info-card highlight"><div class="info-label">🧮 Efectivo en caja</div><span id="efectivoCaja">$0.00</span><div id="efectivoOtras" class="small-text" style="font-weight:800;"></div></div>
             </div>
             <p id="avisoAnuladas" class="small-text"></p>
+            <p id="avisoTasasPanel" class="small-text" style="color:#b45309; font-weight:800;"></p>
             <p id="avisoCambioSinFondos" class="small-text" style="color:#dc2626; font-weight:800;"></p>
         </div>
     </div>
@@ -242,9 +243,15 @@
     <!-- CAJA -->
     <div id="caja" class="tab-pane">
         <div class="card">
+            <h2>🧮 Efectivo en caja</h2>
+            <p class="small-text">Lo que dice el sistema por moneda (efectivo inicial + cobros + entradas − salidas), comparado con lo que has contado.</p>
+            <div class="flex-row" id="cajaResumen"></div>
+        </div>
+        <div class="card">
             <h2>Conteo de efectivo<br> (arqueo de caja)</h2>
-            <p class="small-text">Cuenta los billetes y monedas disponibles. El conteo queda guardado aunque recargues la página.</p>
-            <table>
+            <p class="small-text">Cuenta los billetes y monedas de cada moneda. El conteo queda guardado en este dispositivo aunque recargues la página.</p>
+            <div style="max-width:260px;"><label>Moneda</label><select id="cajaMoneda"></select></div>
+            <table style="margin-top:1rem;">
                 <thead><tr><th>Denominación</th><th>Cantidad</th><th>Subtotal</th><th></th></tr></thead>
                 <tbody id="cajaConteoBody"></tbody>
             </table>
@@ -254,11 +261,11 @@
             </div>
             <div class="venta-total-row" style="margin-top:1.2rem;">
                 <div class="total-label">Total contado</div>
-                <div class="total-value" id="cajaTotalContado">$0.00</div>
+                <div class="total-value" id="cajaTotalContado">CUP 0.00</div>
             </div>
+            <p class="small-text" id="cajaDeberia" style="margin-top:0.6rem; font-weight:800;"></p>
             <div class="grid-buttons" style="margin-top:1rem;">
                 <button id="btnUsarComoDineroRecibido" class="primary">➡️ Usar como dinero recibido en la venta</button>
-                <button id="btnGuardarEfectivoInicial" class="accent">💾 Guardar como efectivo inicial del día</button>
                 <button id="btnLimpiarCaja" class="danger">🗑️ Reiniciar conteo</button>
             </div>
         </div>
@@ -279,7 +286,7 @@
                     <div style="flex:1"><label>Cantidad*</label><input type="number" id="movCantidad" step="any" required></div>
                     <div style="flex:0.7"><button type="submit" class="primary">🔄 Registrar</button></div>
                 </div>
-                <div style="margin-top:0.8rem;"><label>Observ.</label><input type="text" id="movObservaciones"></div>
+                <div style="margin-top:0.8rem;"><label>Concepto*</label><input type="text" id="movConcepto" placeholder="Ej: Compra a proveedor, merma, ajuste de inventario" required></div>
             </form>
         </div>
 
@@ -288,6 +295,7 @@
             <p class="small-text">Para entradas o salidas de efectivo que no son ventas de productos (pagos a proveedores, retiros, aportes de caja, etc). Se refleja en el efectivo en caja y en Resúmenes.</p>
             <form id="movimientoDineroForm">
                 <div class="flex-row" style="align-items:flex-end;">
+                    <div style="flex:1"><label>Moneda</label><select id="movDineroMoneda"></select></div>
                     <div style="flex:1"><label>Tipo</label><select id="movDineroTipo"><option value="salida">Salida</option><option value="entrada">Entrada</option></select></div>
                     <div style="flex:1"><label>Cantidad*</label><input type="number" id="movDineroCantidad" step="any" min="0.01" required></div>
                     <div style="flex:2"><label>Concepto*</label><input type="text" id="movDineroConcepto" placeholder="Ej: Pago a proveedor" required></div>
@@ -404,6 +412,19 @@
         </div>
 
         <div class="card">
+            <h2>💱 Monedas y tasas del día</h2>
+            <p class="small-text">La moneda principal es CUP. La tasa indica cuántos CUP vale 1 unidad de cada moneda (por ejemplo, USD = 980). Una moneda queda disponible en la caja cuando está activa y tiene tasa. La columna Billetes es la lista que usan los dispositivos que aún no tienen conteo de esa moneda.</p>
+            <table><thead><tr><th>Moneda</th><th>Tasa (CUP por 1)</th><th>Actualizada</th><th>Estado</th><th>Billetes</th></tr></thead><tbody id="monedasList"></tbody></table>
+            <p id="avisoTasas" class="small-text" style="color:#b45309; font-weight:800;"></p>
+            <div class="flex-row" style="align-items:flex-end; margin-top:1rem;">
+                <div style="flex:1"><label>Código*</label><input type="text" id="nuevaMonedaCodigo" maxlength="5" placeholder="MLC" autocapitalize="characters"></div>
+                <div style="flex:1.5"><label>Nombre</label><input type="text" id="nuevaMonedaNombre" placeholder="Opcional"></div>
+                <div style="flex:1"><label>Tasa (CUP)*</label><input type="number" id="nuevaMonedaTasa" step="any" min="0"></div>
+                <div style="flex:1"><button type="button" class="secondary" onclick="agregarMoneda()">➕ Agregar moneda</button></div>
+            </div>
+        </div>
+
+        <div class="card">
             <h2>📦 Inventario</h2>
             <p class="small-text">Exporta o importa solo la lista de productos (CSV). Al importar se reemplazan los productos actuales.</p>
             <div class="grid-buttons" style="margin-top:1rem;">
@@ -436,7 +457,7 @@
 
 </div>
 
-<div id="loginScreen" class="active"><div id="loginBox"></div><div style="position:fixed; bottom:8px; left:0; right:0; text-align:center; font-size:0.75rem; color:#94a3b8;">Versión 3.5</div></div>
+<div id="loginScreen" class="active"><div id="loginBox"></div><div style="position:fixed; bottom:8px; left:0; right:0; text-align:center; font-size:0.75rem; color:#94a3b8;">Versión 4.0</div></div>
 <div id="printArea"></div>
 
 <div id="modalConfirm" class="modal-overlay">
@@ -451,6 +472,7 @@
     <div class="modal-box">
         <div class="modal-header"><div class="modal-title" id="mgTitulo"></div></div>
         <div class="modal-body" id="mgCuerpo"></div>
+        <div id="mgCampos" style="display:none;"></div>
         <div id="mgCampo" style="margin-bottom:1.25rem; display:none;"><label id="mgEtiqueta"></label><input id="mgInput" autocomplete="off"></div>
         <div class="modal-actions"><button id="mgCancel" class="secondary">Cancelar</button><button id="mgOk" class="primary">Aceptar</button></div>
     </div>
@@ -477,7 +499,7 @@
 <script>
     // --- DATABASE WRAPPER (IndexedDB, conexión única reutilizada) ---
     const DB_NAME = "VentasMiNegocioDB2";
-    const DB_VERSION = 6;
+    const DB_VERSION = 7;
     let dbConnection = null;
     let dbConnectionPromise = null;
 
@@ -497,6 +519,8 @@
                 if (!db.objectStoreNames.contains("sync")) db.createObjectStore("sync", { keyPath: "clave" });
                 if (!db.objectStoreNames.contains("cierres")) db.createObjectStore("cierres", { keyPath: "id" });
                 if (!db.objectStoreNames.contains("cierresDet")) db.createObjectStore("cierresDet", { keyPath: "id" });
+                if (!db.objectStoreNames.contains("monedas")) db.createObjectStore("monedas", { keyPath: "id" });
+                if (!db.objectStoreNames.contains("conteo")) db.createObjectStore("conteo", { keyPath: "id" });   // conteo de billetes: local de cada dispositivo
             };
             req.onblocked = () => {
                 avisar("Hay otra pestaña abierta con esta misma herramienta y no se puede actualizar la base de datos. Cierra las demás pestañas y recarga esta página.");
@@ -538,7 +562,7 @@
     }
 
     // --- Escritura con registro de cambios para sincronizar ---
-    const SYNC_STORES = ["productos", "movimientos", "ventas", "movDinero", "caja", "config", "cierres", "cierresDet"];
+    const SYNC_STORES = ["productos", "movimientos", "ventas", "movDinero", "config", "cierres", "cierresDet", "monedas"];
     const llaveDe = (c, r) => c === "caja" ? String(r.denominacion) : c === "config" ? r.clave : r.id;
     const estable = v => JSON.stringify(v, (k, x) => x && typeof x === "object" && !Array.isArray(x) ? Object.keys(x).sort().reduce((a, kk) => (a[kk] = x[kk], a), {}) : x);
     const firmaDe = (c, r) => { const o = Object.assign({}, r); if (c === "productos") delete o.actual; return estable(o); };   // "actual" se recalcula en cada dispositivo
@@ -590,6 +614,17 @@
     const activos = arr => arr.filter(x => !x.anulado);
     function celdaUsuario(o) { return escapeHtml(o.usuario || '') + (o.anulado ? `<br><span class="nota-anul">🚫 Anulada por ${escapeHtml(o.anuladoPor || '')}: ${escapeHtml(o.motivo || '')}</span>` : ''); }
     function fmtMoney(n) { return "$" + (Number(n) || 0).toFixed(2); }
+    function fmtCod(n, cod) { return `${cod} ${(Number(n) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; }
+    function fmtMon(n, cod) { return cod && cod !== "CUP" ? `${cod} ${(Number(n) || 0).toFixed(2)}` : fmtMoney(n); }
+    const round2 = n => Math.round((Number(n) || 0) * 100) / 100;
+    const monedaDe = m => m.moneda || "CUP";
+    const claveInicial = cod => cod === "CUP" ? "efectivoInicial" : "efectivoInicial_" + cod;
+    const DENOMS_DEFECTO = { CUP: [20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50, 20, 10, 5, 1], USD: [100, 50, 20, 10, 5, 1], EUR: [500, 200, 100, 50, 20, 10, 5] };
+    const MONEDAS_INICIALES = [
+        { id: "CUP", codigo: "CUP", nombre: "Peso cubano", tasa: 1, principal: true, activa: true, orden: 0, actualizada: "", denominaciones: DENOMS_DEFECTO.CUP },
+        { id: "USD", codigo: "USD", nombre: "Dólar estadounidense", tasa: 0, principal: false, activa: false, orden: 1, actualizada: "", denominaciones: DENOMS_DEFECTO.USD },
+        { id: "EUR", codigo: "EUR", nombre: "Euro", tasa: 0, principal: false, activa: false, orden: 2, actualizada: "", denominaciones: DENOMS_DEFECTO.EUR }
+    ];
     function fechaHoraTexto() { const d = new Date(); return d.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); }
     function fechaHoraActual() {
         const d = new Date(); const pad = n => String(n).padStart(2, '0');
@@ -657,11 +692,13 @@
             const modal = document.getElementById("modalGeneral"), ok = document.getElementById("mgOk"), cancel = document.getElementById("mgCancel"), input = document.getElementById("mgInput");
             document.getElementById("mgTitulo").innerText = o.titulo || "Sistema de Ventas"; document.getElementById("mgCuerpo").innerText = o.mensaje || "";
             const campo = document.getElementById("mgCampo"); campo.style.display = o.campo ? "" : "none";
+            const varios = document.getElementById("mgCampos"); varios.innerHTML = ""; varios.style.display = o.campos ? "" : "none";
+            if (o.campos) o.campos.forEach(c => { const d = document.createElement("div"); d.style.marginBottom = "0.8rem"; d.innerHTML = `<label>${escapeHtml(c.etiqueta)}</label><input id="mgc_${c.id}" type="${c.tipo || "text"}" step="any" value="${escapeHtml(String(c.valor === undefined || c.valor === null ? "" : c.valor))}">`; varios.appendChild(d); });
             if (o.campo) { document.getElementById("mgEtiqueta").innerText = o.campo.etiqueta || ""; input.type = o.campo.tipo || "text"; input.value = ""; }
             ok.innerText = o.ok || "Aceptar"; cancel.style.display = o.cancel ? "" : "none"; cancel.innerText = o.cancel || "";
             const cerrar = v => { modal.classList.remove("active"); ok.onclick = cancel.onclick = input.onkeydown = null; resolve(v); };
-            ok.onclick = () => cerrar(o.campo ? input.value : true);
-            cancel.onclick = () => cerrar(o.campo ? null : false);
+            ok.onclick = () => cerrar(o.campos ? Object.fromEntries(o.campos.map(c => [c.id, document.getElementById("mgc_" + c.id).value])) : o.campo ? input.value : true);
+            cancel.onclick = () => cerrar(o.campos || o.campo ? null : false);
             modal.classList.add("active");
             if (o.campo) { input.focus(); input.onkeydown = e => { if (e.key === "Enter") ok.click(); }; } else ok.focus();
         });
@@ -669,6 +706,7 @@
     function dialogo(o) { const p = colaDialogos.then(() => mostrarDialogo(o)); colaDialogos = p.catch(() => {}); return p; }
     const avisar = (mensaje, titulo) => dialogo({ titulo, mensaje });
     const confirmar = (mensaje, o = {}) => dialogo({ titulo: o.titulo || "Confirmar", mensaje, ok: o.ok || "Aceptar", cancel: o.cancel || "Cancelar" });
+    const pedirCampos = (mensaje, campos, o = {}) => dialogo({ titulo: o.titulo || "Datos", mensaje, ok: o.ok || "Aceptar", cancel: "Omitir", campos });
     const pedirTexto = (mensaje, o = {}) => dialogo({ titulo: o.titulo || "Escribe", mensaje, ok: o.ok || "Aceptar", cancel: "Cancelar", campo: { tipo: o.tipo || "text", etiqueta: o.etiqueta || "" } });
 
     function showTextModal(title, message, esperado, onOk) {
@@ -724,7 +762,7 @@
         await renderProductos(); await cargarSelectsProductos(); await renderListados(); await actualizarDashboard();
         await renderResumenProductos(); await renderOperacionesRecientesVenta(); await renderOperacionesRecientesMov();
         if (typeof actualizarAvisoCambio === "function") await actualizarAvisoCambio();
-        await renderCierres();
+        await renderCierres(); await cargarMonedasEnSelects(); await renderCaja(); await renderMonedas();
     }
 
     async function guardarProducto(prod) {
@@ -735,10 +773,11 @@
         await updateAllViews();
     }
 
-    async function registrarMovimiento(prodId, tipo, cant, obs) {
+    async function registrarMovimiento(prodId, tipo, cant, concepto) {
         let prods = await getAll("productos");
         const prod = prods.find(p => p.id === prodId);
         if (!prod) throw new Error("Selecciona un producto válido de la lista");
+        if (!concepto || !String(concepto).trim()) throw new Error("Escribe el concepto del movimiento");
         let cantidad = parseFloat(cant);
         if (isNaN(cantidad) || cantidad <= 0) throw new Error("Cantidad inválida");
         let antes = prod.actual;
@@ -749,30 +788,55 @@
         await saveAll("productos", prods);
 
         const { fecha, hora } = fechaHoraActual();
-        const mov = { id: idUnico(), productoId: prod.id, productoNombre: prod.nombre, unidad: prod.unidad, precio: prod.precio, tipo, cantidad, valorAntes: antes, valorDespues: despues, observaciones: obs || "", fecha, hora, ...quien() };
+        const mov = { id: idUnico(), productoId: prod.id, productoNombre: prod.nombre, unidad: prod.unidad, precio: prod.precio, tipo, cantidad, valorAntes: antes, valorDespues: despues, concepto: String(concepto).trim(), fecha, hora, ...quien() };
         let movs = await getAll("movimientos"); movs.push(mov);
         await saveAll("movimientos", movs);
         await updateAllViews();
     }
 
-    async function getEfectivoEnCaja() {
-        const md = activos(await getAll("movDinero")); const vs = activos(await getAll("ventas"));
-        const imp = vs.reduce((a, v) => a + v.importe, 0);
-        const ent = md.filter(m => m.tipo === "entrada").reduce((a, m) => a + m.cantidad, 0);
-        const sal = md.filter(m => m.tipo === "salida").reduce((a, m) => a + m.cantidad, 0);
-        return Math.round(((await getConfig("efectivoInicial", 0)) + imp + ent - sal) * 100) / 100;
+    // --- MONEDAS Y EFECTIVO POR MONEDA ---
+    async function getMonedas(soloActivas) {
+        let m = await getAll("monedas");
+        if (!m.some(x => x.id === "CUP")) m = [MONEDAS_INICIALES[0], ...m];
+        m.sort((x, y) => (x.orden || 0) - (y.orden || 0) || x.codigo.localeCompare(y.codigo));
+        return soloActivas ? m.filter(x => x.activa) : m;
+    }
+    // Solo Dueño y Jefe crean las monedas iniciales, y solo después de sincronizar (así no pisan tasas ya fijadas en otro dispositivo)
+    async function asegurarMonedas() {
+        if (!sesion || !["dueno", "jefe"].includes(sesion.rol)) return;
+        const m = await getAll("monedas"), faltan = MONEDAS_INICIALES.filter(i => !m.some(x => x.id === i.id));
+        if (faltan.length) await saveAll("monedas", [...m, ...faltan]);
+    }
+    async function efectivoDe(cod, md, vs) {
+        const mm = md.filter(x => monedaDe(x) === cod);
+        const entradas = mm.filter(x => x.tipo === "entrada").reduce((a, x) => a + x.cantidad, 0), salidas = mm.filter(x => x.tipo === "salida").reduce((a, x) => a + x.cantidad, 0);
+        const ventas = cod === "CUP" ? vs.reduce((a, v) => a + v.importe, 0) : 0, inicial = await getConfig(claveInicial(cod), 0);
+        return { inicial, ventas, entradas, salidas, final: round2(inicial + ventas + entradas - salidas) };
+    }
+    async function resumenEfectivo() {
+        const md = activos(await getAll("movDinero")), vs = activos(await getAll("ventas")), out = [];
+        for (const m of await getMonedas(true)) out.push({ codigo: m.codigo, tasa: m.tasa, ...(await efectivoDe(m.codigo, md, vs)) });
+        return out;
+    }
+    async function getEfectivoPorMoneda(cod) { return (await efectivoDe(cod, activos(await getAll("movDinero")), activos(await getAll("ventas")))).final; }
+    async function getEfectivoEnCaja() { return getEfectivoPorMoneda("CUP"); }
+    async function textoAvisoTasas() {
+        const hoy = fechaHoraActual().fecha, viejas = (await getMonedas(true)).filter(m => !m.principal && m.actualizada !== hoy);
+        return viejas.length ? `⚠️ Tasa sin actualizar hoy: ${viejas.map(m => `${m.codigo} (${m.actualizada ? fmtFecha(m.actualizada) : "sin fecha"})`).join(", ")}.` : "";
     }
 
-    async function registrarMovimientoDinero(tipo, cant, concepto) {
+    async function registrarMovimientoDinero(tipo, cant, concepto, moneda) {
+        moneda = moneda || "CUP";
         let cantidad = parseFloat(cant);
         if (isNaN(cantidad) || cantidad <= 0) throw new Error("Cantidad inválida");
         if (!concepto || !concepto.trim()) throw new Error("Ingresa un concepto");
+        if (!(await getMonedas()).some(x => x.codigo === moneda)) throw new Error("Moneda no válida");
         if (tipo === "salida") {
-            const disp = await getEfectivoEnCaja();
-            if (cantidad > disp + 0.005) throw new Error(`No puedes sacar ${fmtMoney(cantidad)}: en caja solo hay ${fmtMoney(Math.max(disp, 0))}.`);
+            const disp = await getEfectivoPorMoneda(moneda);
+            if (cantidad > disp + 0.005) throw new Error(`No puedes sacar ${fmtMon(cantidad, moneda)}: en caja solo hay ${fmtMon(Math.max(disp, 0), moneda)}.`);
         }
         const { fecha, hora } = fechaHoraActual();
-        const mov = { id: idUnico(), tipo, cantidad, concepto: concepto.trim(), fecha, hora, ...quien() };
+        const mov = { id: idUnico(), tipo, cantidad, moneda, concepto: concepto.trim(), fecha, hora, ...quien() };
         let movs = await getAll("movDinero"); movs.push(mov);
         await saveAll("movDinero", movs);
         await updateAllViews();
@@ -953,9 +1017,9 @@
         ].sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora));
         document.getElementById("movRecientesBody").innerHTML = combos.map(m => {
             if (m.categoria === 'producto') {
-                return `<tr${m.anulado ? ' class="anulada"' : ''}><td>${m.hora}</td><td>Producto</td><td>${escapeHtml(m.productoNombre)}</td><td>${m.tipo === 'entrada' ? 'Entrada' : 'Salida'}</td><td>${m.cantidad}</td><td>${celdaUsuario(m)}</td><td>${escapeHtml(m.observaciones || '')}</td><td>${m.anulado ? '🚫' : !puedeAnular(m) ? '—' : `<button class="small-btn danger" onclick="eliminarMovimiento('${m.id}','producto')">Anular</button>`}</td></tr>`;
+                return `<tr${m.anulado ? ' class="anulada"' : ''}><td>${m.hora}</td><td>Producto</td><td>${escapeHtml(m.productoNombre)}</td><td>${m.tipo === 'entrada' ? 'Entrada' : 'Salida'}</td><td>${m.cantidad}</td><td>${celdaUsuario(m)}</td><td>${escapeHtml(m.concepto || m.observaciones || '')}</td><td>${m.anulado ? '🚫' : !puedeAnular(m) ? '—' : `<button class="small-btn danger" onclick="eliminarMovimiento('${m.id}','producto')">Anular</button>`}</td></tr>`;
             }
-            return `<tr${m.anulado ? ' class="anulada"' : ''}><td>${m.hora}</td><td>Dinero</td><td></td><td>${m.tipo === 'entrada' ? 'Entrada' : 'Salida'}</td><td>${fmtMoney(m.cantidad)}</td><td>${celdaUsuario(m)}</td><td>${escapeHtml(m.concepto || '')}</td><td>${m.anulado ? '🚫' : !puedeAnular(m) ? '—' : `<button class="small-btn danger" onclick="eliminarMovimiento('${m.id}','dinero')">Anular</button>`}</td></tr>`;
+            return `<tr${m.anulado ? ' class="anulada"' : ''}><td>${m.hora}</td><td>Dinero</td><td></td><td>${m.tipo === 'entrada' ? 'Entrada' : 'Salida'}</td><td>${fmtMon(m.cantidad, m.moneda)}</td><td>${celdaUsuario(m)}</td><td>${escapeHtml(m.concepto || '')}</td><td>${m.anulado ? '🚫' : !puedeAnular(m) ? '—' : `<button class="small-btn danger" onclick="eliminarMovimiento('${m.id}','dinero')">Anular</button>`}</td></tr>`;
         }).join("");
     }
     window.eliminarMovimiento = async (id, categoria) => {
@@ -963,8 +1027,8 @@
         const rows = await getAll(store), m = rows.find(x => x.id === id);
         if (!m || m.anulado) return;
         if (categoria === 'dinero' && m.tipo === "entrada") {
-            const disp = await getEfectivoEnCaja();
-            if (m.cantidad > disp + 0.005) { avisar(`No se puede anular esta entrada: dejaría la caja en negativo (en caja hay ${fmtMoney(Math.max(disp, 0))} y la entrada es de ${fmtMoney(m.cantidad)}).`); return; }
+            const disp = await getEfectivoPorMoneda(monedaDe(m));
+            if (m.cantidad > disp + 0.005) { avisar(`No se puede anular esta entrada: dejaría la caja en negativo (en caja hay ${fmtMon(Math.max(disp, 0), monedaDe(m))} y la entrada es de ${fmtMon(m.cantidad, monedaDe(m))}).`); return; }
         }
         if (categoria === 'producto' && m.tipo === "entrada") {
             const p = (await getAll("productos")).find(x => x.id === m.productoId);
@@ -1161,7 +1225,7 @@
     }
     async function borrarDatosLocales() {
         for (const s of SYNC_STORES) await rawClear(s);
-        await rawClear("sync");
+        await rawClear("conteo"); await rawClear("sync");
     }
     async function encolarTodo() {
         const ahora = Date.now();
@@ -1221,6 +1285,7 @@
                 if (cambio) { await recalcularActuales(); await updateAllViews(); }
                 hayMas = r.hayMas || todos.length > 200;
             } while (hayMas && ++vueltas < 30);
+            try { await asegurarMonedas(); } catch (e) {}
             const d = new Date(); SYNC.ultimo = d.toTimeString().slice(0, 5); SYNC.error = ""; SYNC.red = true;
         } catch (e) {
             if (e.red) SYNC.red = false;
@@ -1417,39 +1482,77 @@
         window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
     }
 
-    // --- CAJA (ARQUEO, persistente en IndexedDB) ---
-    async function renderCaja() {
-        let rows = await getAll("caja");
-        if (rows.length === 0) {
-            rows = [20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50, 20, 10, 5, 1].map(d => ({ denominacion: d, cantidad: 0 }));
-            await saveAllRaw("caja", rows);
-            await setConfig("denomsV21", true);
-        } else if (!(await getConfig("denomsV21", false))) {
-            // Migración única: añade las denominaciones nuevas a cajas ya existentes
-            [2000, 5000, 10000, 20000].forEach(d => { if (!rows.some(r => r.denominacion === d)) rows.push({ denominacion: d, cantidad: 0 }); });
-            await saveAllRaw("caja", rows);
-            await setConfig("denomsV21", true);
-        }
-        rows.sort((a, b) => b.denominacion - a.denominacion);
-        document.getElementById("cajaConteoBody").innerHTML = rows.map(r => {
-            const subtotal = r.cantidad * r.denominacion;
-            return `<tr><td>${fmtMoney(r.denominacion)}</td><td><input type="number" min="0" step="1" value="${r.cantidad}" style="width:100px" onchange="setCajaCantidad(${r.denominacion}, this.value)"></td><td>${fmtMoney(subtotal)}</td><td><button class="small-btn danger" onclick="quitarDenominacion(${r.denominacion})">🗑️</button></td></tr>`;
-        }).join("");
-        const total = rows.reduce((s, r) => s + r.cantidad * r.denominacion, 0);
-        document.getElementById("cajaTotalContado").innerText = fmtMoney(total);
+    // --- CAJA: efectivo por moneda y conteo de billetes (el conteo es local de cada dispositivo) ---
+    function denomsDe(m) { return (m.denominaciones && m.denominaciones.length) ? m.denominaciones : (DENOMS_DEFECTO[m.codigo] || [100, 50, 20, 10, 5, 1]); }
+    async function asegurarConteo(mons) {
+        let todas = await getAll("conteo"); const nuevas = [];
+        for (const m of mons) if (!todas.some(r => r.moneda === m.codigo)) denomsDe(m).forEach(d => nuevas.push({ id: `${m.codigo}|${d}`, moneda: m.codigo, denominacion: d, cantidad: 0 }));
+        if (nuevas.length) { todas = [...todas, ...nuevas]; await saveAllRaw("conteo", todas); }
+        return todas;
     }
-    window.setCajaCantidad = async (d, val) => {
-        let rows = await getAll("caja");
-        const row = rows.find(r => r.denominacion === d);
+    async function renderCaja() {
+        const mons = await getMonedas(true), sel = document.getElementById("cajaMoneda");
+        if (!sel) return;
+        const actual = sel.value || "CUP";
+        sel.innerHTML = mons.map(m => `<option value="${m.codigo}"${m.codigo === actual ? " selected" : ""}>${m.codigo}</option>`).join("");
+        const cod = sel.value || "CUP", todas = await asegurarConteo(mons);
+        const rows = todas.filter(r => r.moneda === cod).sort((a, b) => b.denominacion - a.denominacion);
+        document.getElementById("cajaConteoBody").innerHTML = rows.map(r => `<tr><td>${fmtCod(r.denominacion, cod)}</td><td><input type="number" min="0" step="1" value="${r.cantidad}" style="width:100px" onchange="setCajaCantidad('${r.id}', this.value)"></td><td>${fmtCod(r.cantidad * r.denominacion, cod)}</td><td><button class="small-btn danger" onclick="quitarDenominacion('${r.id}')">🗑️</button></td></tr>`).join("");
+        const contado = c => round2(todas.filter(r => r.moneda === c).reduce((t, r) => t + r.cantidad * r.denominacion, 0));
+        document.getElementById("cajaTotalContado").innerText = fmtCod(contado(cod), cod);
+        document.getElementById("btnUsarComoDineroRecibido").style.display = cod === "CUP" ? "" : "none";
+        const res = await resumenEfectivo(), estado = e => { const c = contado(e.codigo), dif = round2(c - e.final); return c === 0 && e.final !== 0 ? "Sin contar" : Math.abs(dif) < 0.005 ? "✅ Cuadra" : dif > 0 ? `Sobran ${fmtCod(dif, e.codigo)}` : `Faltan ${fmtCod(-dif, e.codigo)}`; };
+        const e0 = res.find(e => e.codigo === cod);
+        document.getElementById("cajaDeberia").innerText = e0 ? `Según el sistema debería haber ${fmtCod(e0.final, cod)} · ${estado(e0)}` : "";
+        document.getElementById("cajaResumen").innerHTML = res.map(e => `<div class="info-card"><div class="info-label">🧮 ${e.codigo}</div><span>${fmtCod(e.final, e.codigo)}</span><div class="small-text">Contado: ${fmtCod(contado(e.codigo), e.codigo)}<br><b>${estado(e)}</b></div></div>`).join("");
+    }
+    async function cargarMonedasEnSelects() {
+        const sel = document.getElementById("movDineroMoneda"); if (!sel) return;
+        const actual = sel.value || "CUP";
+        sel.innerHTML = (await getMonedas(true)).map(m => `<option value="${m.codigo}"${m.codigo === actual ? " selected" : ""}>${m.codigo}</option>`).join("");
+    }
+    window.setCajaCantidad = async (id, val) => {
+        const rows = await getAll("conteo"), row = rows.find(r => r.id === id);
         if (row) row.cantidad = parseFloat(val) || 0;
-        await saveAll("caja", rows);
-        await renderCaja();
+        await saveAllRaw("conteo", rows); await renderCaja();
     };
-    window.quitarDenominacion = async (d) => {
-        let rows = await getAll("caja");
-        rows = rows.filter(r => r.denominacion !== d);
-        await saveAll("caja", rows);
-        await renderCaja();
+    window.quitarDenominacion = async (id) => { await saveAllRaw("conteo", (await getAll("conteo")).filter(r => r.id !== id)); await renderCaja(); };
+
+    // --- MONEDAS Y TASAS (Configuración) ---
+    async function renderMonedas() {
+        const el = document.getElementById("monedasList"); if (!el) return;
+        const mons = await getMonedas(false);
+        el.innerHTML = mons.map(m => `<tr><td><b>${m.codigo}</b><br><span class="small-text">${escapeHtml(m.nombre || "")}</span></td><td>${m.principal ? "1 (principal)" : `<input type="number" step="any" min="0" value="${m.tasa || ""}" style="width:100px" onchange="guardarTasa('${m.id}', this.value)">`}</td><td>${m.principal ? "—" : (m.actualizada ? fmtFecha(m.actualizada) : "sin tasa")}</td><td>${m.principal ? "Principal" : `<button type="button" class="small-btn secondary" onclick="alternarMoneda('${m.id}')">${m.activa ? "✅ Activa" : "⏸ Inactiva"}</button>`}</td><td><input type="text" value="${(m.denominaciones || []).join(", ")}" style="width:160px" onchange="guardarBilletes('${m.id}', this.value)"></td></tr>`).join("");
+        document.getElementById("avisoTasas").innerText = await textoAvisoTasas();
+    }
+    async function monedasEditables() { await asegurarMonedas(); return getAll("monedas"); }
+    window.guardarTasa = async (id, val) => {
+        const t = parseFloat(val), mons = await monedasEditables(), m = mons.find(x => x.id === id); if (!m) return;
+        if (!(t > 0)) { avisar("La tasa debe ser mayor que 0."); return renderMonedas(); }
+        const eraCero = !(m.tasa > 0); m.tasa = t; m.actualizada = fechaHoraActual().fecha; if (eraCero) m.activa = true;
+        await saveAll("monedas", mons); await updateAllViews();
+    };
+    window.alternarMoneda = async (id) => {
+        const mons = await monedasEditables(), m = mons.find(x => x.id === id); if (!m || m.principal) return;
+        if (!m.activa && !(m.tasa > 0)) { avisar("Primero fija la tasa de esta moneda."); return; }
+        m.activa = !m.activa; await saveAll("monedas", mons); await updateAllViews();
+    };
+    window.guardarBilletes = async (id, txt) => {
+        const lista = [...new Set(String(txt).split(/[,\s]+/).map(Number).filter(n => n > 0))].sort((a, b) => b - a);
+        if (!lista.length) { avisar("Escribe los billetes separados por comas, por ejemplo: 100, 50, 20, 10, 5, 1."); return renderMonedas(); }
+        const mons = await monedasEditables(), m = mons.find(x => x.id === id); if (!m) return;
+        m.denominaciones = lista; await saveAll("monedas", mons); await renderMonedas();
+    };
+    window.agregarMoneda = async () => {
+        const codigo = document.getElementById("nuevaMonedaCodigo").value.trim().toUpperCase(), nombre = document.getElementById("nuevaMonedaNombre").value.trim(), tasa = parseFloat(document.getElementById("nuevaMonedaTasa").value);
+        if (!/^[A-Z]{3,5}$/.test(codigo)) { avisar("El código debe tener entre 3 y 5 letras, por ejemplo MLC."); return; }
+        if (!(tasa > 0)) { avisar("Escribe la tasa: cuántos CUP vale 1 " + codigo + "."); return; }
+        const mons = await monedasEditables();
+        if (mons.some(x => x.id === codigo)) { avisar("Esa moneda ya existe."); return; }
+        mons.push({ id: codigo, codigo, nombre: nombre || codigo, tasa, principal: false, activa: true, orden: Math.max(0, ...mons.map(x => x.orden || 0)) + 1, actualizada: fechaHoraActual().fecha, denominaciones: [100, 50, 20, 10, 5, 1] });
+        await saveAll("monedas", mons);
+        ["nuevaMonedaCodigo", "nuevaMonedaNombre", "nuevaMonedaTasa"].forEach(i => document.getElementById(i).value = "");
+        await updateAllViews();
     };
 
     // --- RENDERIZADO PRODUCTOS ---
@@ -1482,8 +1585,8 @@
         const movs = listaMov || await getAll("movimientos");
         const movsDinero = listaDin || await getAll("movDinero");
         const combinados = [
-            ...movs.map(m => ({ fecha: m.fecha, hora: m.hora, categoria: "Producto", detalle: `${m.productoNombre} (${m.unidad})`, tipo: m.tipo === "entrada" ? "Entrada" : "Salida", cantidad: String(m.cantidad), observaciones: m.observaciones || "", usuario: m.usuario || "", anulado: !!m.anulado, anuladoPor: m.anuladoPor || "", motivo: m.motivo || "" })),
-            ...movsDinero.map(m => ({ fecha: m.fecha, hora: m.hora, categoria: "Dinero", detalle: "", tipo: m.tipo === "entrada" ? "Entrada" : "Salida", cantidad: fmtMoney(m.cantidad), observaciones: m.concepto || "", usuario: m.usuario || "", anulado: !!m.anulado, anuladoPor: m.anuladoPor || "", motivo: m.motivo || "" }))
+            ...movs.map(m => ({ fecha: m.fecha, hora: m.hora, categoria: "Producto", detalle: `${m.productoNombre} (${m.unidad})`, tipo: m.tipo === "entrada" ? "Entrada" : "Salida", cantidad: String(m.cantidad), observaciones: m.concepto || m.observaciones || "", usuario: m.usuario || "", anulado: !!m.anulado, anuladoPor: m.anuladoPor || "", motivo: m.motivo || "" })),
+            ...movsDinero.map(m => ({ fecha: m.fecha, hora: m.hora, categoria: "Dinero", detalle: "", tipo: m.tipo === "entrada" ? "Entrada" : "Salida", cantidad: fmtMon(m.cantidad, m.moneda), observaciones: m.concepto || "", usuario: m.usuario || "", anulado: !!m.anulado, anuladoPor: m.anuladoPor || "", motivo: m.motivo || "" }))
         ];
         return combinados.sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora));
     }
@@ -1533,10 +1636,10 @@
         document.getElementById("totalMovimientos").innerText = movs.length + movsDinero.length;
         const importeVentas = vents.reduce((s, v) => s + v.importe, 0);
         document.getElementById("totalImporteVentas").innerText = fmtMoney(importeVentas);
-        const entradas = movsDinero.filter(m => m.tipo === "entrada").reduce((s, m) => s + m.cantidad, 0);
-        const salidas = movsDinero.filter(m => m.tipo === "salida").reduce((s, m) => s + m.cantidad, 0);
-        const efectivoInicial = await getConfig("efectivoInicial", 0);
-        document.getElementById("efectivoCaja").innerText = fmtMoney(efectivoInicial + importeVentas + entradas - salidas);
+                const resEf = await resumenEfectivo(), efCup = resEf.find(e => e.codigo === "CUP");
+        document.getElementById("efectivoCaja").innerText = fmtMoney(efCup ? efCup.final : 0);
+        document.getElementById("efectivoOtras").innerText = resEf.filter(e => e.codigo !== "CUP").map(e => fmtCod(e.final, e.codigo)).join("  ·  ");
+        document.getElementById("avisoTasasPanel").innerText = await textoAvisoTasas();
         const sinFondos = new Set(vents.filter(v => (Number(v.cambioSinFondos) || 0) > 0).map(v => v.ventaId));
         document.getElementById("avisoCambioSinFondos").innerText = sinFondos.size ? `⚠️ ${sinFondos.size} venta(s) se registraron sin efectivo suficiente en caja para el cambio.` : "";
     }
@@ -1582,6 +1685,11 @@
         viejos.forEach(c => { c.tieneDetalle = false; });
         await saveAll("cierres", cierres);
     }
+    function tablaEfectivoMonedas(c) {
+        let arr = []; try { arr = JSON.parse(c.efectivoMonedas || "[]"); } catch (e) {}
+        if (!arr.length) return "";
+        return `<h3>💱 Efectivo por moneda</h3><table><thead><tr><th>Moneda</th><th>Inicial</th><th>Cobros</th><th>Entradas</th><th>Salidas</th><th>Final</th></tr></thead><tbody>${arr.map(e => `<tr><td>${e.codigo}</td><td>${fmtCod(e.inicial, e.codigo)}</td><td>${fmtCod(e.ventas, e.codigo)}</td><td>${fmtCod(e.entradas, e.codigo)}</td><td>${fmtCod(e.salidas, e.codigo)}</td><td>${fmtCod(e.final, e.codigo)}</td></tr>`).join("")}</tbody></table>`;
+    }
     function tablasDetalle(grupos, movs, ipv) {
         return `<h3>🛒 Ventas (${grupos.length})</h3><div class="detalle-scroll"><table><thead><tr><th>Fecha</th><th>Hora</th><th>Cliente</th><th>Productos</th><th>Importe</th><th>Recibido</th><th>Cambio</th><th>Usuario</th></tr></thead><tbody>${grupos.map(ventaRowHTML).join("") || '<tr><td colspan="8">Sin ventas</td></tr>'}</tbody></table></div>`
             + `<h3>🔁 Movimientos (${movs.length})</h3><div class="detalle-scroll"><table><thead><tr><th>Fecha</th><th>Hora</th><th>Categoría</th><th>Detalle</th><th>Tipo</th><th>Cantidad</th><th>Usuario</th><th>Observaciones / Concepto</th></tr></thead><tbody>${movs.map(movRowHTML).join("") || '<tr><td colspan="8">Sin movimientos</td></tr>'}</tbody></table></div>`
@@ -1595,7 +1703,7 @@
     window.verCierre = async (id) => {
         const c = (await getAll("cierres")).find(x => x.id === id), cont = document.getElementById("detalleCierre"); if (!c) return;
         const x = await armarDetalle(c);
-        cont.innerHTML = `<div class="card"><div class="flex-row"><h3>📅 Cierre del ${c.fecha} ${c.hora} · ${escapeHtml(c.usuario || "")}</h3><button type="button" class="small-btn secondary" onclick="document.getElementById('detalleCierre').innerHTML=''">✖ Cerrar</button></div><p class="small-text">Ventas: ${c.ventas} · Importe: ${fmtMoney(c.importe)} · Efectivo inicial: ${fmtMoney(c.efectivoInicial)} · Entradas: ${fmtMoney(c.entradas)} · Salidas: ${fmtMoney(c.salidas)} · Efectivo final: ${fmtMoney(c.efectivoFinal)}${c.anuladas ? ` · Anuladas: ${c.anuladas}` : ""}</p>${x.d ? tablasDetalle(x.grupos, x.movs, x.ipv) : '<p class="small-text">El detalle de este cierre ya no está disponible.</p>'}<div class="grid-buttons"><button type="button" class="secondary" onclick="imprimirCierre('${c.id}')">🖨️ Imprimir cierre</button></div></div>`;
+        cont.innerHTML = `<div class="card"><div class="flex-row"><h3>📅 Cierre del ${c.fecha} ${c.hora} · ${escapeHtml(c.usuario || "")}</h3><button type="button" class="small-btn secondary" onclick="document.getElementById('detalleCierre').innerHTML=''">✖ Cerrar</button></div><p class="small-text">Ventas: ${c.ventas} · Importe: ${fmtMoney(c.importe)} · Efectivo inicial: ${fmtMoney(c.efectivoInicial)} · Entradas: ${fmtMoney(c.entradas)} · Salidas: ${fmtMoney(c.salidas)} · Efectivo final: ${fmtMoney(c.efectivoFinal)}${c.anuladas ? ` · Anuladas: ${c.anuladas}` : ""}</p>${tablaEfectivoMonedas(c)}${x.d ? tablasDetalle(x.grupos, x.movs, x.ipv) : '<p class="small-text">El detalle de este cierre ya no está disponible.</p>'}<div class="grid-buttons"><button type="button" class="secondary" onclick="imprimirCierre('${c.id}')">🖨️ Imprimir cierre</button></div></div>`;
         cont.scrollIntoView && cont.scrollIntoView({ behavior: "smooth", block: "start" });
     };
 
@@ -1606,9 +1714,9 @@
         return {
             ventas: new Set(vA.map(v => v.ventaId)).size, importe: vA.reduce((a, v) => a + v.importe, 0),
             anuladas: new Set(vents.filter(v => v.anulado).map(v => v.ventaId)).size + movs.filter(m => m.anulado).length + movsD.filter(m => m.anulado).length,
-            entradas: mdA.filter(m => m.tipo === "entrada").reduce((a, m) => a + m.cantidad, 0),
-            salidas: mdA.filter(m => m.tipo === "salida").reduce((a, m) => a + m.cantidad, 0),
-            efectivoInicial: await getConfig("efectivoInicial", 0), efectivoFinal: await getEfectivoEnCaja(),
+            entradas: mdA.filter(m => monedaDe(m) === "CUP" && m.tipo === "entrada").reduce((a, m) => a + m.cantidad, 0),
+            salidas: mdA.filter(m => monedaDe(m) === "CUP" && m.tipo === "salida").reduce((a, m) => a + m.cantidad, 0),
+            efectivoInicial: await getConfig("efectivoInicial", 0), efectivoFinal: await getEfectivoEnCaja(), efectivoMonedas: await resumenEfectivo(),
             sinFondos: new Set(vA.filter(v => (Number(v.cambioSinFondos) || 0) > 0).map(v => v.ventaId)).size,
             detalle: JSON.stringify(await getIPVRows())
         };
@@ -1617,20 +1725,33 @@
         if ((await outboxLista()).length) { try { await sincronizar(); } catch (e) {} }
         const quedan = (await outboxLista()).length, r = await resumenJornada();
         const aviso = quedan ? `\n\n⚠️ Este dispositivo tiene ${quedan} operaciones sin enviar al servidor. Conviene conectarlo a internet antes de cerrar.` : "";
-        showConfirmModal("Cerrar jornada", `Resumen del día:\n• Ventas: ${r.ventas} por ${fmtMoney(r.importe)}\n• Efectivo en caja: ${fmtMoney(r.efectivoFinal)}\n\nSe guardará en "Cierres anteriores", se descargará una copia de los datos y se vaciarán las ventas y movimientos. El stock actual pasará a ser el inicial.\n\nAntes de cerrar, los demás dispositivos del negocio deberían haber sincronizado.${aviso}`, async () => {
+        const cajas = r.efectivoMonedas.map(e => `   ${fmtCod(e.final, e.codigo)}`).join("\n");
+        showConfirmModal("Cerrar jornada", `Resumen del día:\n• Ventas: ${r.ventas} por ${fmtMoney(r.importe)}\n• Efectivo en caja:\n${cajas}\n\nSe guardará en "Cierres anteriores", se descargará una copia de los datos y se vaciarán las ventas y movimientos. El stock actual pasará a ser el inicial.\n\nAntes de cerrar, los demás dispositivos del negocio deberían haber sincronizado.${aviso}`, async () => {
             const { fecha, hora } = fechaHoraActual(), cid = idUnico(), previas = await getAll("cierres"), partes = await detalleEnPartes(cid);
             if (partes.length) await saveAll("cierresDet", [...(await getAll("cierresDet")), ...partes]);
-            await saveAll("cierres", [...previas, Object.assign({ id: cid, fecha, hora, usuario: sesion ? sesion.nombre : "", tieneDetalle: partes.length > 0 }, r)]);
+            await saveAll("cierres", [...previas, Object.assign({ id: cid, fecha, hora, usuario: sesion ? sesion.nombre : "", tieneDetalle: partes.length > 0 }, r, { efectivoMonedas: JSON.stringify(r.efectivoMonedas) })]);
             try { await exportBackupCompletoCSV("Cierre"); } catch (e) {}
             await podarDetalles(fecha, previas);
             const prods = await getAll("productos"); prods.forEach(p => p.inicial = p.actual);
             await saveAll("productos", prods); await saveAll("movimientos", []); await saveAll("ventas", []); await saveAll("movDinero", []);
             carrito = [];
-            const cajaRows = await getAll("caja"); cajaRows.forEach(x => x.cantidad = 0); await saveAll("caja", cajaRows);
-            await setConfig("efectivoInicial", r.efectivoFinal);   // el efectivo que queda en caja pasa a la nueva jornada
-            renderCarrito(); await renderCaja(); await updateAllViews();
-            showPromptModal("Efectivo inicial de la nueva jornada", "Se propone lo que quedó en caja. Cámbialo si arrancas con otro monto.", r.efectivoFinal, async (val) => { await setConfig("efectivoInicial", val); await updateAllViews(); });
+            await saveAllRaw("conteo", (await getAll("conteo")).map(x => ({ ...x, cantidad: 0 })));
+            for (const e of r.efectivoMonedas) await setConfig(claveInicial(e.codigo), e.final);   // lo que queda en caja pasa a la nueva jornada
+            renderCarrito(); await updateAllViews();
+            await abrirJornada(r);
         });
+    }
+    async function abrirJornada(r) {
+        const mons = await getMonedas(true), campos = [];
+        mons.forEach(m => campos.push({ id: "ini_" + m.codigo, etiqueta: `Efectivo inicial en ${m.codigo}`, tipo: "number", valor: (r.efectivoMonedas.find(e => e.codigo === m.codigo) || { final: 0 }).final }));
+        mons.filter(m => !m.principal).forEach(m => campos.push({ id: "tasa_" + m.codigo, etiqueta: `Tasa de hoy: 1 ${m.codigo} = ? CUP`, tipo: "number", valor: m.tasa }));
+        const res = await pedirCampos("Se propone lo que quedó en caja. Confirma o cambia el efectivo inicial de cada moneda y las tasas de hoy.", campos, { titulo: "Apertura de la nueva jornada", ok: "Abrir jornada" });
+        if (!res) return;
+        for (const m of mons) { const v = parseFloat(res["ini_" + m.codigo]); if (!isNaN(v) && v >= 0) await setConfig(claveInicial(m.codigo), v); }
+        const todas = await getAll("monedas"), hoy = fechaHoraActual().fecha; let cambio = false;
+        mons.filter(m => !m.principal).forEach(m => { const t = parseFloat(res["tasa_" + m.codigo]), rec = todas.find(x => x.id === m.id); if (rec && t > 0) { rec.tasa = t; rec.actualizada = hoy; cambio = true; } });
+        if (cambio) await saveAll("monedas", todas);
+        await updateAllViews();
     }
     window.cerrarJornada = cerrarJornada;
     async function renderCierres() {
@@ -1648,7 +1769,7 @@
         const c = (await getAll("cierres")).find(x => x.id === id); if (!c) return;
         const x = await armarDetalle(c);
         const cab = `<h2>Cierre de jornada</h2><p class="print-meta">Cerrado el ${c.fecha} ${c.hora} por ${escapeHtml(c.usuario || "")}</p><p class="print-total">Ventas: ${c.ventas} · Importe vendido: ${fmtMoney(c.importe)} · Efectivo inicial: ${fmtMoney(c.efectivoInicial)} · Entradas: ${fmtMoney(c.entradas)} · Salidas: ${fmtMoney(c.salidas)} · Efectivo final: ${fmtMoney(c.efectivoFinal)}${c.anuladas ? ` · Anuladas: ${c.anuladas}` : ""}</p>`;
-        imprimirConTitulo("Cierre_" + c.fecha, cab + (x.d ? tablasDetalle(x.grupos, x.movs, x.ipv) : `<table><thead><tr><th>Producto</th><th>Unid</th><th>Ini</th><th>Mov(Neto)</th><th>Ven(Tot)</th><th>Importe</th><th>Actual</th></tr></thead><tbody>${x.ipv.map(ipvRowHTML).join("")}</tbody></table>`));
+        imprimirConTitulo("Cierre_" + c.fecha, cab + tablaEfectivoMonedas(c) + (x.d ? tablasDetalle(x.grupos, x.movs, x.ipv) : `<table><thead><tr><th>Producto</th><th>Unid</th><th>Ini</th><th>Mov(Neto)</th><th>Ven(Tot)</th><th>Importe</th><th>Actual</th></tr></thead><tbody>${x.ipv.map(ipvRowHTML).join("")}</tbody></table>`));
     };
 
     // --- IMPRESIÓN (con fecha/hora y nombre de archivo sugerido) ---
@@ -1724,14 +1845,14 @@
 
     async function exportBackupCompletoCSV(prefijo) {
         const p = await getAll("productos"); const m = await getAll("movimientos"); const v = await getAll("ventas");
-        const md = await getAll("movDinero"); const caja = await getAll("caja"); const cfg = await getAll("config"); const cie = await getAll("cierres"), cdet = await getAll("cierresDet");
+        const md = await getAll("movDinero"); const cfg = await getAll("config"); const cie = await getAll("cierres"), cdet = await getAll("cierresDet");
         let csv = "## PRODUCTOS\n" + toCSV(p, ['id', 'nombre', 'unidad', 'inicial', 'precio', 'actual']) + "\n\n";
-        csv += "## MOVIMIENTOS\n" + toCSV(m, ['id', 'productoId', 'productoNombre', 'unidad', 'precio', 'tipo', 'cantidad', 'valorAntes', 'valorDespues', 'observaciones', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']) + "\n\n";
+        csv += "## MOVIMIENTOS\n" + toCSV(m, ['id', 'productoId', 'productoNombre', 'unidad', 'precio', 'tipo', 'cantidad', 'valorAntes', 'valorDespues', 'observaciones', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo', 'concepto']) + "\n\n";
         csv += "## VENTAS\n" + toCSV(v, ['id', 'ventaId', 'cliente', 'productoId', 'productoNombre', 'unidad', 'cantidadVendida', 'precio', 'importe', 'valorAntes', 'valorDespues', 'dineroRecibido', 'cambio', 'observaciones', 'fecha', 'hora', 'cambioSinFondos', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']) + "\n\n";
-        csv += "## MOVIMIENTOS_DINERO\n" + toCSV(md, ['id', 'tipo', 'cantidad', 'concepto', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']) + "\n\n";
-        csv += "## CAJA\n" + toCSV(caja, ['denominacion', 'cantidad']) + "\n\n";
+        csv += "## MOVIMIENTOS_DINERO\n" + toCSV(md, ['id', 'tipo', 'cantidad', 'concepto', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo', 'moneda']) + "\n\n";
+        csv += "## MONEDAS\n" + toCSV((await getAll("monedas")).map(x => ({ ...x, denominaciones: JSON.stringify(x.denominaciones || []) })), ['id', 'codigo', 'nombre', 'tasa', 'principal', 'activa', 'orden', 'actualizada', 'denominaciones']) + "\n\n";
         csv += "## CONFIG\n" + toCSV(cfg, ['clave', 'valor']) + "\n\n";
-        csv += "## CIERRES\n" + toCSV(cie, ['id', 'fecha', 'hora', 'usuario', 'ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos', 'detalle', 'tieneDetalle']) + "\n\n";
+        csv += "## CIERRES\n" + toCSV(cie, ['id', 'fecha', 'hora', 'usuario', 'ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos', 'detalle', 'tieneDetalle', 'efectivoMonedas']) + "\n\n";
         csv += "## CIERRES_DETALLE\n" + toCSV(cdet, ['id', 'cierreId', 'n', 'datos']) + "\n";
 
         const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csv], { type: "text/csv;charset=utf-8" });
@@ -1743,26 +1864,26 @@
         reader.onload = async (e) => {
             try {
                 const sections = e.target.result.split(/##\s+/).filter(s => s.trim() !== "");
-                let prods = [], movs = [], vents = [], movsDinero = [], caja = [], cfg = [], cierres = [], cdet = [];
+                let prods = [], movs = [], vents = [], movsDinero = [], monedas = [], cfg = [], cierres = [], cdet = [];
                 for (let sec of sections) {
                     const firstLineEnd = sec.indexOf('\n');
                     const tableName = sec.substring(0, firstLineEnd).trim();
                     const csvContent = sec.substring(firstLineEnd + 1).trim();
                     if (tableName.startsWith("PRODUCTOS")) prods = parseCSVData(csvContent, ['id', 'nombre', 'unidad', 'inicial', 'precio', 'actual']);
-                    else if (tableName.startsWith("MOVIMIENTOS_DINERO")) movsDinero = parseCSVData(csvContent, ['id', 'tipo', 'cantidad', 'concepto', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']);
-                    else if (tableName.startsWith("MOVIMIENTOS")) movs = parseCSVData(csvContent, ['id', 'productoId', 'productoNombre', 'unidad', 'precio', 'tipo', 'cantidad', 'valorAntes', 'valorDespues', 'observaciones', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']);
+                    else if (tableName.startsWith("MOVIMIENTOS_DINERO")) movsDinero = parseCSVData(csvContent, ['id', 'tipo', 'cantidad', 'concepto', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo', 'moneda']);
+                    else if (tableName.startsWith("MOVIMIENTOS")) movs = parseCSVData(csvContent, ['id', 'productoId', 'productoNombre', 'unidad', 'precio', 'tipo', 'cantidad', 'valorAntes', 'valorDespues', 'observaciones', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo', 'concepto']);
                     else if (tableName.startsWith("VENTAS")) vents = parseCSVData(csvContent, ['id', 'ventaId', 'cliente', 'productoId', 'productoNombre', 'unidad', 'cantidadVendida', 'precio', 'importe', 'valorAntes', 'valorDespues', 'dineroRecibido', 'cambio', 'observaciones', 'fecha', 'hora', 'cambioSinFondos', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']);
-                    else if (tableName.startsWith("CAJA")) caja = parseCSVData(csvContent, ['denominacion', 'cantidad']);
+                    else if (tableName.startsWith("MONEDAS")) monedas = parseCSVData(csvContent, ['id', 'codigo', 'nombre', 'tasa', 'principal', 'activa', 'orden', 'actualizada', 'denominaciones']).map(x => { x.tasa = Number(x.tasa) || 0; x.orden = Number(x.orden) || 0; x.principal = x.principal === "true"; x.activa = x.activa === "true"; try { x.denominaciones = JSON.parse(x.denominaciones || "[]"); } catch (e) { x.denominaciones = []; } return x; });
                     else if (tableName.startsWith("CONFIG")) cfg = parseCSVData(csvContent, ['clave', 'valor']);
                     else if (tableName.startsWith("CIERRES_DETALLE")) cdet = parseCSVData(csvContent, ['id', 'cierreId', 'n', 'datos']).map(p => { p.n = Number(p.n) || 0; return p; });
-                    else if (tableName.startsWith("CIERRES")) cierres = parseCSVData(csvContent, ['id', 'fecha', 'hora', 'usuario', 'ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos', 'detalle', 'tieneDetalle']).map(c => { ['ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos'].forEach(k => c[k] = Number(c[k]) || 0); c.detalle = c.detalle || "[]"; c.tieneDetalle = c.tieneDetalle === "true"; return c; });
+                    else if (tableName.startsWith("CIERRES")) cierres = parseCSVData(csvContent, ['id', 'fecha', 'hora', 'usuario', 'ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos', 'detalle', 'tieneDetalle', 'efectivoMonedas']).map(c => { ['ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos'].forEach(k => c[k] = Number(c[k]) || 0); c.detalle = c.detalle || "[]"; c.efectivoMonedas = c.efectivoMonedas || "[]"; c.tieneDetalle = c.tieneDetalle === "true"; return c; });
                 }
                 showConfirmModal("Importar Backup", "Reemplazará TODA la base de datos. ¿Continuar?", async () => {
                     if (prods.length > 0) await saveAll("productos", prods);
                     if (movs.length > 0) await saveAll("movimientos", movs);
                     if (vents.length > 0) await saveAll("ventas", vents);
                     await saveAll("movDinero", movsDinero);
-                    if (caja.length > 0) await saveAll("caja", caja);
+                    if (monedas.length > 0) await saveAll("monedas", monedas);
                     if (cfg.length > 0) await saveAll("config", cfg);
                     if (cierres.length > 0) await saveAll("cierres", cierres);
                     if (cdet.length > 0) await saveAll("cierresDet", cdet);
@@ -1799,13 +1920,13 @@
                 const texto = document.getElementById("movProductoInput").value.trim();
                 const productoId = resolverProductoIdPorTexto(texto);
                 if (!productoId) { avisar("Selecciona un producto válido de la lista de sugerencias"); return; }
-                await registrarMovimiento(productoId, document.getElementById("movTipo").value, document.getElementById("movCantidad").value, document.getElementById("movObservaciones").value);
+                await registrarMovimiento(productoId, document.getElementById("movTipo").value, document.getElementById("movCantidad").value, document.getElementById("movConcepto").value);
                 e.target.reset();
             } catch (err) { avisar(err.message); }
         });
 
         document.getElementById("movimientoDineroForm").addEventListener("submit", async (e) => {
-            e.preventDefault(); try { await registrarMovimientoDinero(document.getElementById("movDineroTipo").value, document.getElementById("movDineroCantidad").value, document.getElementById("movDineroConcepto").value); e.target.reset(); } catch (err) { avisar(err.message); }
+            e.preventDefault(); try { await registrarMovimientoDinero(document.getElementById("movDineroTipo").value, document.getElementById("movDineroCantidad").value, document.getElementById("movDineroConcepto").value, document.getElementById("movDineroMoneda").value); e.target.reset(); } catch (err) { avisar(err.message); }
         });
 
         // Ventas (carrito)
@@ -1823,32 +1944,26 @@
         document.getElementById("btnCancelarVenta").addEventListener("click", () => showConfirmModal("Vaciar venta", "¿Vaciar el carrito y cancelar la venta en curso?", vaciarVenta));
 
         // Caja
+        document.getElementById("cajaMoneda").addEventListener("change", renderCaja);
         document.getElementById("btnAgregarDenominacion").addEventListener("click", async () => {
-            const val = parseFloat(document.getElementById("nuevaDenominacion").value);
+            const val = parseFloat(document.getElementById("nuevaDenominacion").value), cod = document.getElementById("cajaMoneda").value || "CUP";
             if (!val || val <= 0) { avisar("Ingresa un valor válido"); return; }
-            let rows = await getAll("caja");
-            if (!rows.some(r => r.denominacion === val)) rows.push({ denominacion: val, cantidad: 0 });
-            await saveAll("caja", rows);
+            const rows = await getAll("conteo");
+            if (!rows.some(r => r.id === `${cod}|${val}`)) rows.push({ id: `${cod}|${val}`, moneda: cod, denominacion: val, cantidad: 0 });
+            await saveAllRaw("conteo", rows);
             document.getElementById("nuevaDenominacion").value = "";
             await renderCaja();
         });
-        document.getElementById("btnLimpiarCaja").addEventListener("click", () => showConfirmModal("Reiniciar conteo", "¿Reiniciar todas las cantidades a 0?", async () => {
-            let rows = await getAll("caja"); rows.forEach(r => r.cantidad = 0); await saveAll("caja", rows); await renderCaja();
+        document.getElementById("btnLimpiarCaja").addEventListener("click", () => showConfirmModal("Reiniciar conteo", "¿Reiniciar a 0 las cantidades de esta moneda?", async () => {
+            const cod = document.getElementById("cajaMoneda").value || "CUP", rows = await getAll("conteo");
+            rows.forEach(r => { if (r.moneda === cod) r.cantidad = 0; }); await saveAllRaw("conteo", rows); await renderCaja();
         }));
         document.getElementById("btnUsarComoDineroRecibido").addEventListener("click", async () => {
-            const rows = await getAll("caja");
-            const total = rows.reduce((s, r) => s + r.cantidad * r.denominacion, 0);
+            const total = (await getAll("conteo")).filter(r => r.moneda === "CUP").reduce((t, r) => t + r.cantidad * r.denominacion, 0);
             document.getElementById("ventaDineroRecibido").value = total;
             actualizarCambio();
             document.querySelector('.tab-btn[data-tab="venta"]').click();
         });
-        document.getElementById("btnGuardarEfectivoInicial").addEventListener("click", () => showConfirmModal("Efectivo inicial", "¿Guardar este total contado como el efectivo inicial del día?", async () => {
-            const rows = await getAll("caja");
-            const total = rows.reduce((s, r) => s + r.cantidad * r.denominacion, 0);
-            await setConfig("efectivoInicial", total);
-            await actualizarDashboard();
-            avisar(`Efectivo inicial guardado: ${fmtMoney(total)}`);
-        }));
 
         // Resúmenes
         document.getElementById("btnImprimirTodo").addEventListener("click", imprimirTodo);
@@ -1859,7 +1974,7 @@
         document.getElementById("importProductosFile").onchange = e => { if (e.target.files[0]) importProductosCSV(e.target.files[0]); e.target.value = ""; };
 
         // Backup completo
-        document.getElementById("btnExportarBackupCompleto").onclick = exportBackupCompletoCSV;
+        document.getElementById("btnExportarBackupCompleto").onclick = () => exportBackupCompletoCSV();
         document.getElementById("btnImportarBackupCompleto").onclick = () => document.getElementById("importBackupCompletoFile").click();
         document.getElementById("importBackupCompletoFile").onchange = e => { if (e.target.files[0]) importBackupCompletoCSV(e.target.files[0]); e.target.value = ""; };
 
@@ -1873,7 +1988,8 @@
         });
         document.getElementById("btnReiniciarSistema").onclick = () => showTextModal("⚠️ Eliminar todo", "Se borrarán TODOS los datos del negocio en todos sus dispositivos: productos, ventas, movimientos, caja, configuración y cierres. Antes se descargará una copia de seguridad. No se puede deshacer.", sesion.negocioNombre, async () => {
             await copiaAntes();
-            for (const c of ["productos", "movimientos", "ventas", "movDinero", "caja", "config", "cierres", "cierresDet"]) await saveAll(c, []);
+            for (const c of ["productos", "movimientos", "ventas", "movDinero", "config", "cierres", "cierresDet", "monedas"]) await saveAll(c, []);
+            await rawClear("conteo");
             carrito = []; renderCarrito(); await updateAllViews(); await renderCaja();
             avisar("Se eliminaron todos los datos del negocio.");
         });
