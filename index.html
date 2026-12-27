@@ -75,6 +75,7 @@
     .info-card.highlight{background:linear-gradient(135deg,var(--color-accent),var(--color-primary)); border:none;}
     .info-card.highlight .info-label{color:rgba(255,255,255,0.85);}
     .info-card.highlight span{color:white;}
+.info-card.highlight .small-text{color:rgba(255,255,255,0.95); font-weight:800;}
 
     .small-text{font-size:0.85rem; color:var(--color-text-muted); font-weight:600;}
 
@@ -188,6 +189,7 @@
             </div>
             <p id="avisoAnuladas" class="small-text"></p>
             <p id="avisoTasasPanel" class="small-text" style="color:#b45309; font-weight:800;"></p>
+            <p id="avisoTransf" class="small-text" style="font-weight:800;"></p>
             <p id="avisoCambioSinFondos" class="small-text" style="color:#dc2626; font-weight:800;"></p>
         </div>
     </div>
@@ -218,13 +220,14 @@
                 <div class="total-value" id="carritoTotal">$0.00</div>
             </div>
 
-            <div class="flex-row" style="margin-top:1.2rem; align-items:flex-end;">
-                <div style="flex:1"><label>Dinero recibido*</label><input type="number" id="ventaDineroRecibido" step="any" min="0" placeholder="0.00"></div>
-                <div style="flex:0.6"><button type="button" id="btnPagoExacto" class="secondary">🎯 Pago exacto</button></div>
-                <div style="flex:1"><label>Cambio a entregar</label><input type="text" id="ventaCambio" disabled></div>
+            <h3 style="margin:1.4rem 0 0.6rem;">💳 Forma de pago</h3>
+            <div id="pagosLista"></div>
+            <div class="grid-buttons" style="margin-top:0.2rem;"><button type="button" id="btnAgregarPago" class="secondary">➕ Agregar otra forma de pago</button></div>
+            <div class="venta-total-row" style="margin-top:1rem;">
+                <div class="total-label" id="cobroEtiqueta">Falta por cobrar</div>
+                <div class="total-value" id="cobroEstado">$0.00</div>
             </div>
-
-            <div id="pagoRapido" style="margin-top:0.8rem; display:flex; flex-wrap:wrap; gap:0.4rem; align-items:center;"></div>
+            <div id="vueltoPanel" style="display:none; margin-top:0.8rem;"></div>
             <div id="avisoCambio" class="small-text" style="margin-top:0.7rem; line-height:1.6;"></div>
 
             <div class="grid-buttons" style="margin-top:1.2rem;">
@@ -320,8 +323,14 @@
 
         <div class="card">
             <div class="flex-row"><h3>💰 Ventas</h3><button class="small-btn secondary" onclick="imprimirSeccion('ventas')">🖨️</button></div>
-            <table><thead><tr><th>Fecha</th><th>Hora</th><th>Cliente</th><th>Productos</th><th>Importe</th><th>Recibido</th><th>Cambio</th><th>Usuario</th></tr></thead><tbody id="ventasList"></tbody></table>
+            <table><thead><tr><th>Fecha</th><th>Hora</th><th>Cliente</th><th>Productos</th><th>Importe</th><th>Pago</th><th>Vuelto</th><th>Usuario</th></tr></thead><tbody id="ventasList"></tbody></table>
             <div class="pagination" id="pagVentas"></div>
+        </div>
+
+        <div class="card">
+            <div class="flex-row"><h3>🔁 Transferencias</h3></div>
+            <p class="small-text">No entran a la caja de efectivo. Cada una se anota con el número del cliente y el de la transacción.</p>
+            <table><thead><tr><th>Fecha</th><th>Hora</th><th>Monto</th><th>Nro Cliente</th><th>Nro Transacción</th><th>Usuario</th></tr></thead><tbody id="transferenciasList"></tbody></table>
         </div>
 
         <div class="card">
@@ -457,7 +466,7 @@
 
 </div>
 
-<div id="loginScreen" class="active"><div id="loginBox"></div><div style="position:fixed; bottom:8px; left:0; right:0; text-align:center; font-size:0.75rem; color:#94a3b8;">Versión 4.0</div></div>
+<div id="loginScreen" class="active"><div id="loginBox"></div><div style="position:fixed; bottom:8px; left:0; right:0; text-align:center; font-size:0.75rem; color:#94a3b8;">Versión 4.1</div></div>
 <div id="printArea"></div>
 
 <div id="modalConfirm" class="modal-overlay">
@@ -499,7 +508,7 @@
 <script>
     // --- DATABASE WRAPPER (IndexedDB, conexión única reutilizada) ---
     const DB_NAME = "VentasMiNegocioDB2";
-    const DB_VERSION = 7;
+    const DB_VERSION = 8;
     let dbConnection = null;
     let dbConnectionPromise = null;
 
@@ -520,7 +529,8 @@
                 if (!db.objectStoreNames.contains("cierres")) db.createObjectStore("cierres", { keyPath: "id" });
                 if (!db.objectStoreNames.contains("cierresDet")) db.createObjectStore("cierresDet", { keyPath: "id" });
                 if (!db.objectStoreNames.contains("monedas")) db.createObjectStore("monedas", { keyPath: "id" });
-                if (!db.objectStoreNames.contains("conteo")) db.createObjectStore("conteo", { keyPath: "id" });   // conteo de billetes: local de cada dispositivo
+                if (!db.objectStoreNames.contains("conteo")) db.createObjectStore("conteo", { keyPath: "id" });
+                if (!db.objectStoreNames.contains("cobros")) db.createObjectStore("cobros", { keyPath: "id" });   // conteo de billetes: local de cada dispositivo
             };
             req.onblocked = () => {
                 avisar("Hay otra pestaña abierta con esta misma herramienta y no se puede actualizar la base de datos. Cierra las demás pestañas y recarga esta página.");
@@ -562,7 +572,7 @@
     }
 
     // --- Escritura con registro de cambios para sincronizar ---
-    const SYNC_STORES = ["productos", "movimientos", "ventas", "movDinero", "config", "cierres", "cierresDet", "monedas"];
+    const SYNC_STORES = ["productos", "movimientos", "ventas", "movDinero", "config", "cierres", "cierresDet", "monedas", "cobros"];
     const llaveDe = (c, r) => c === "caja" ? String(r.denominacion) : c === "config" ? r.clave : r.id;
     const estable = v => JSON.stringify(v, (k, x) => x && typeof x === "object" && !Array.isArray(x) ? Object.keys(x).sort().reduce((a, kk) => (a[kk] = x[kk], a), {}) : x);
     const firmaDe = (c, r) => { const o = Object.assign({}, r); if (c === "productos") delete o.actual; return estable(o); };   // "actual" se recalcula en cada dispositivo
@@ -807,19 +817,40 @@
         const m = await getAll("monedas"), faltan = MONEDAS_INICIALES.filter(i => !m.some(x => x.id === i.id));
         if (faltan.length) await saveAll("monedas", [...m, ...faltan]);
     }
-    async function efectivoDe(cod, md, vs) {
+    // Efectivo que entra y sale por las ventas, por moneda: cobros en efectivo menos vueltos. Las ventas antiguas (sin cobro) cuentan como efectivo en CUP.
+    function ventasNetoPorMoneda(vs, cobrosTodos) {
+        const neto = {}, suma = (m, n) => { neto[m] = (neto[m] || 0) + n; }, conCobro = new Set(cobrosTodos.map(c => c.ventaId));
+        activos(cobrosTodos).forEach(c => { (c.pagos || []).forEach(p => { if (p.medio === "efectivo") suma(p.moneda, p.monto); }); (c.vueltos || []).forEach(v => suma(v.moneda, -v.monto)); });
+        vs.forEach(v => { if (!conCobro.has(v.ventaId)) suma("CUP", v.importe); });
+        return neto;
+    }
+    async function efectivoDe(cod, md, vs, cobrosTodos) {
         const mm = md.filter(x => monedaDe(x) === cod);
         const entradas = mm.filter(x => x.tipo === "entrada").reduce((a, x) => a + x.cantidad, 0), salidas = mm.filter(x => x.tipo === "salida").reduce((a, x) => a + x.cantidad, 0);
-        const ventas = cod === "CUP" ? vs.reduce((a, v) => a + v.importe, 0) : 0, inicial = await getConfig(claveInicial(cod), 0);
+        const ventas = round2(ventasNetoPorMoneda(vs, cobrosTodos)[cod] || 0), inicial = await getConfig(claveInicial(cod), 0);
         return { inicial, ventas, entradas, salidas, final: round2(inicial + ventas + entradas - salidas) };
     }
     async function resumenEfectivo() {
-        const md = activos(await getAll("movDinero")), vs = activos(await getAll("ventas")), out = [];
-        for (const m of await getMonedas(true)) out.push({ codigo: m.codigo, tasa: m.tasa, ...(await efectivoDe(m.codigo, md, vs)) });
+        const md = activos(await getAll("movDinero")), vs = activos(await getAll("ventas")), cb = await getAll("cobros"), out = [];
+        for (const m of await getMonedas(true)) out.push({ codigo: m.codigo, tasa: m.tasa, ...(await efectivoDe(m.codigo, md, vs, cb)) });
         return out;
     }
-    async function getEfectivoPorMoneda(cod) { return (await efectivoDe(cod, activos(await getAll("movDinero")), activos(await getAll("ventas")))).final; }
+    async function getEfectivoPorMoneda(cod) { return (await efectivoDe(cod, activos(await getAll("movDinero")), activos(await getAll("ventas")), await getAll("cobros"))).final; }
     async function getEfectivoEnCaja() { return getEfectivoPorMoneda("CUP"); }
+    // Transferencias: no entran a caja, se listan aparte.
+    function getTransferencias(cobros) {
+        const out = [];
+        cobros.forEach(c => (c.pagos || []).filter(p => p.medio === "transferencia").forEach(p => out.push({ fecha: c.fecha, hora: c.hora, monto: p.monto, moneda: p.moneda, equivalente: p.equivalente, nroCliente: p.nroCliente, nroTransaccion: p.nroTransaccion, repetida: !!c.repetida, usuario: c.usuario, usuarioId: c.usuarioId, anulado: c.anulado, anuladoPor: c.anuladoPor, motivo: c.motivo })));
+        return out.sort((x, y) => (y.fecha + y.hora).localeCompare(x.fecha + x.hora));
+    }
+    function resumenTransferencias(cobros) {
+        const m = {};
+        getTransferencias(activos(cobros)).forEach(t => { const r = m[t.moneda] || (m[t.moneda] = { moneda: t.moneda, total: 0, n: 0 }); r.total = round2(r.total + t.monto); r.n++; });
+        return Object.values(m);
+    }
+    function filaTransferenciaHTML(t) {
+        return `<tr${t.anulado ? ' class="anulada"' : ''}><td>${t.fecha}</td><td>${t.hora}</td><td>${fmtMon(t.monto, t.moneda)}${t.moneda !== "CUP" ? ` (= ${fmtMoney(t.equivalente)})` : ""}</td><td>${escapeHtml(t.nroCliente || "")}</td><td>${escapeHtml(t.nroTransaccion || "")}${t.repetida ? " ⚠️" : ""}</td><td>${celdaUsuario(t)}</td></tr>`;
+    }
     async function textoAvisoTasas() {
         const hoy = fechaHoraActual().fecha, viejas = (await getMonedas(true)).filter(m => !m.principal && m.actualizada !== hoy);
         return viejas.length ? `⚠️ Tasa sin actualizar hoy: ${viejas.map(m => `${m.codigo} (${m.actualizada ? fmtFecha(m.actualizada) : "sin fecha"})`).join(", ")}.` : "";
@@ -889,28 +920,91 @@
         actualizarCambio();
     }
 
-    function actualizarCambio() {
-        const total = carrito.reduce((s, i) => s + i.subtotal, 0);
-        const recibido = parseFloat(document.getElementById("ventaDineroRecibido").value) || 0;
-        const cambio = recibido - total;
-        const campo = document.getElementById("ventaCambio");
-        campo.value = recibido > 0 ? fmtMoney(cambio) : "";
-        campo.style.color = cambio < 0 ? "#dc2626" : "#16a34a";
-        campo.style.fontWeight = "800";
+    // --- COBRO: pagos combinados (efectivo y transferencia, en cualquier moneda activa) ---
+    let MON = [MONEDAS_INICIALES[0]], MON_FIRMA = "", pagos = [], vueltoExtra = {};
+    const pagoVacio = () => ({ medio: "efectivo", moneda: "CUP", monto: "", nroCliente: "", nroTransaccion: "" });
+    pagos = [pagoVacio()];
+    const tasaDe = cod => { const m = MON.find(x => x.codigo === cod); return m ? (m.principal ? 1 : (m.tasa || 0)) : 0; };
+    const totalCarrito = () => round2(carrito.reduce((s, i) => s + i.subtotal, 0));
+    function cobroCalc() {
+        const total = totalCarrito();
+        const lineas = pagos.map(p => { const monto = parseFloat(p.monto) || 0, tasa = tasaDe(p.moneda); return { ...p, monto, tasa, eq: round2(monto * tasa) }; });
+        const recibido = round2(lineas.reduce((a, l) => a + l.eq, 0)), falta = round2(total - recibido), vuelto = round2(Math.max(0, recibido - total));
+        const extra = MON.filter(m => !m.principal).map(m => { const q = parseFloat(vueltoExtra[m.codigo]) || 0; return q > 0 ? { moneda: m.codigo, monto: q, tasa: m.tasa, eq: round2(q * m.tasa) } : null; }).filter(Boolean);
+        return { total, lineas, recibido, falta, vuelto, extra, vueltoCUP: round2(vuelto - extra.reduce((a, e) => a + e.eq, 0)) };
+    }
+    const botonesRapidos = (cod, i) => `<div style="margin-top:0.6rem; display:flex; flex-wrap:wrap; gap:0.4rem; align-items:center;"><span class="small-text">Recibido:</span>${(cod === "CUP" ? [500, 1000, 2000, 5000, 10000, 20000] : [1, 5, 10, 20, 50, 100]).map(v => `<button type="button" class="small-btn secondary" data-rapido="${v}">${v}</button>`).join("")}<button type="button" class="small-btn secondary" data-exacto="${i}">🎯 Exacto</button></div>`;
+    function renderPagos() {
+        const cont = document.getElementById("pagosLista"); if (!cont) return;
+        const opMon = p => MON.map(m => `<option value="${m.codigo}"${m.codigo === p.moneda ? " selected" : ""}>${m.codigo}</option>`).join("");
+        cont.innerHTML = pagos.map((p, i) => `<div class="pago-linea" data-i="${i}" style="border:1px solid var(--color-border); border-radius:0.8rem; padding:0.8rem; margin-bottom:0.7rem; background:#fff;">
+            <div class="flex-row" style="align-items:flex-end;">
+                <div style="flex:1"><label>Medio</label><select data-f="medio"><option value="efectivo"${p.medio === "efectivo" ? " selected" : ""}>Efectivo</option><option value="transferencia"${p.medio === "transferencia" ? " selected" : ""}>Transferencia</option></select></div>
+                <div style="flex:1"><label>Moneda</label><select data-f="moneda">${opMon(p)}</select></div>
+                <div style="flex:1.2"><label>Monto recibido</label><input type="number" data-f="monto" step="any" min="0" value="${escapeHtml(String(p.monto))}" placeholder="0.00"></div>
+                <div style="flex:1"><label>Equivale a</label><div data-eq="${i}" style="font-weight:800; padding:0.7rem 0;"></div></div>
+                ${pagos.length > 1 ? `<div style="flex:0.3"><button type="button" class="small-btn danger" data-quitar="${i}">🗑️</button></div>` : ""}
+            </div>
+            ${p.medio === "transferencia"
+                ? `<div class="flex-row" style="margin-top:0.6rem;"><div style="flex:1"><label>Nro Cliente (celular, 8 dígitos)</label><input type="text" inputmode="numeric" maxlength="8" data-f="nroCliente" value="${escapeHtml(p.nroCliente)}"></div><div style="flex:1.5"><label>Nro Transacción</label><input type="text" maxlength="30" autocapitalize="characters" data-f="nroTransaccion" value="${escapeHtml(p.nroTransaccion)}"></div></div>`
+                : botonesRapidos(p.moneda, i)}
+        </div>`).join("");
+        actualizarCobro();
+    }
+    function actualizarCobro() {
+        const c = cobroCalc();
+        c.lineas.forEach((l, i) => { const el = document.querySelector(`[data-eq="${i}"]`); if (el) el.innerText = l.monto > 0 ? (l.moneda === "CUP" ? fmtMoney(l.eq) : `${fmtMoney(l.eq)} (a ${l.tasa})`) : "—"; });
+        const et = document.getElementById("cobroEtiqueta"), es = document.getElementById("cobroEstado");
+        if (!et) return;
+        if (c.falta > 0.005) { et.innerText = "Falta por cobrar"; es.innerText = fmtMoney(c.falta); es.style.color = "#dc2626"; }
+        else { et.innerText = c.vuelto > 0 ? "Vuelto a entregar" : "Cobro completo"; es.innerText = fmtMoney(c.vuelto); es.style.color = "#16a34a"; }
+        const vp = document.getElementById("vueltoPanel"), foraneas = MON.filter(m => !m.principal), clave = (c.vuelto > 0 ? "1" : "0") + foraneas.map(m => m.codigo).join(",");
+        if (c.vuelto <= 0.005) { vp.style.display = "none"; vp.dataset.k = ""; vueltoExtra = {}; }
+        else {
+            vp.style.display = "";
+            if (vp.dataset.k !== clave) {
+                vp.dataset.k = clave;
+                vp.innerHTML = `<div style="border:1px dashed var(--color-border); border-radius:0.8rem; padding:0.8rem;"><div style="font-weight:800;">Vuelto: <span id="vueltoTotalTxt"></span> · se entrega en CUP salvo que indiques otra moneda</div>${foraneas.length ? `<div class="flex-row" style="margin-top:0.6rem; align-items:flex-end;">${foraneas.map(m => `<div style="flex:1"><label>Dar de vuelto en ${m.codigo}</label><input type="number" min="0" step="any" data-vuelto="${m.codigo}" value="${escapeHtml(String(vueltoExtra[m.codigo] || ""))}" placeholder="0"></div>`).join("")}</div>` : ""}<div class="small-text" style="margin-top:0.5rem;">Resto en CUP: <b id="vueltoCUPTxt"></b></div></div>`;
+            }
+            document.getElementById("vueltoTotalTxt").innerText = fmtMoney(c.vuelto);
+            const t = document.getElementById("vueltoCUPTxt"); t.innerText = fmtMoney(Math.max(c.vueltoCUP, 0)) + (c.vueltoCUP < -0.005 ? " ⚠️ El vuelto en otras monedas supera el vuelto total" : ""); t.style.color = c.vueltoCUP < -0.005 ? "#dc2626" : "";
+        }
         actualizarAvisoCambio().catch(() => {});
     }
-
+    function actualizarCambio() { actualizarCobro(); }
     async function actualizarAvisoCambio() {
-        const disp = Math.max(await getEfectivoEnCaja(), 0);
-        const total = carrito.reduce((s, i) => s + i.subtotal, 0);
-        const recibido = parseFloat(document.getElementById("ventaDineroRecibido").value) || 0;
-        let h = `💵 Efectivo en caja: <b>${fmtMoney(disp)}</b>. `;
-        h += total > 0 ? `Para esta venta puedes recibir hasta <b>${fmtMoney(total + disp)}</b> y darle el cambio completo.` : `Es el máximo de cambio que puedes entregar ahora.`;
-        const falta = Math.round((recibido - total - disp) * 100) / 100;
-        if (recibido > 0 && falta > 0.005) h += `<br><span style="color:#dc2626; font-weight:800;">⚠️ Te faltan ${fmtMoney(falta)} para dar el cambio.</span> Puedes cobrar igualmente (quedará marcada) o ingresar antes dinero a la caja.`;
+        const c = cobroCalc(), el = document.getElementById("avisoCambio");
+        const salidas = [{ moneda: "CUP", monto: Math.max(c.vueltoCUP, 0) }, ...c.extra.map(e => ({ moneda: e.moneda, monto: e.monto }))].filter(x => x.monto > 0);
+        const res = await resumenEfectivo(), disp = res.map(e => `${e.codigo} <b>${fmtCod(Math.max(e.final, 0), e.codigo).replace(e.codigo + " ", "")}</b>`).join(" · ");
+        let h = `💵 Efectivo disponible para vuelto: ${disp}.`;
+        for (const sv of salidas) { const d = Math.max(await getEfectivoPorMoneda(sv.moneda), 0), f = round2(sv.monto - d); if (f > 0.005) h += `<br><span style="color:#dc2626; font-weight:800;">⚠️ Te faltan ${fmtMon(f, sv.moneda)} para dar el vuelto en ${sv.moneda}.</span> Puedes cobrar igualmente (quedará marcada) o ingresar antes dinero a la caja.`; }
         h += ` <button type="button" class="small-btn accent" onclick="entradaRapida()">💵 Ingresar dinero a la caja</button>`;
-        document.getElementById("avisoCambio").innerHTML = h;
+        el.innerHTML = h;
     }
+    function usarComoPago(cod, total) {
+        let l = pagos.find(p => p.medio === "efectivo" && p.moneda === cod && !(parseFloat(p.monto) > 0)) || pagos.find(p => p.medio === "efectivo" && !(parseFloat(p.monto) > 0));
+        if (!l) { l = pagoVacio(); pagos.push(l); }
+        l.moneda = cod;
+        l.monto = String(total); renderPagos();
+    }
+    function iniciarEventosCobro() {
+        const cont = document.getElementById("pagosLista");
+        cont.addEventListener("input", e => { const l = e.target.closest(".pago-linea"), f = e.target.dataset.f; if (!l || !f || f === "medio" || f === "moneda") return; pagos[+l.dataset.i][f] = f === "nroTransaccion" ? e.target.value.toUpperCase() : e.target.value; actualizarCobro(); });
+        cont.addEventListener("change", e => { const l = e.target.closest(".pago-linea"), f = e.target.dataset.f; if (!l || (f !== "medio" && f !== "moneda")) return; pagos[+l.dataset.i][f] = e.target.value; renderPagos(); });
+        cont.addEventListener("click", e => {
+            const l = e.target.closest(".pago-linea"), b = e.target.closest("button"); if (!l || !b) return;
+            const i = +l.dataset.i;
+            if (b.dataset.quitar !== undefined) { pagos.splice(i, 1); renderPagos(); }
+            else if (b.dataset.rapido !== undefined) { pagos[i].monto = b.dataset.rapido; renderPagos(); }
+            else if (b.dataset.exacto !== undefined) {
+                const otras = round2(pagos.reduce((a, p, j) => a + (j === i ? 0 : (parseFloat(p.monto) || 0) * tasaDe(p.moneda)), 0)), t = tasaDe(pagos[i].moneda) || 1;
+                pagos[i].monto = String(Math.max(0, Math.ceil(((totalCarrito() - otras) / t) * 100 - 1e-9) / 100)); renderPagos();
+            }
+        });
+        document.getElementById("vueltoPanel").addEventListener("input", e => { const m = e.target.dataset.vuelto; if (!m) return; vueltoExtra[m] = e.target.value; actualizarCobro(); });
+        document.getElementById("btnAgregarPago").addEventListener("click", () => { pagos.push(pagoVacio()); renderPagos(); });
+    }
+
     window.entradaRapida = () => showPromptModal("Ingresar dinero a la caja", "¿Cuánto efectivo ingresas (por ejemplo, sencillo prestado)?", 0, async (val) => {
         try { await registrarMovimientoDinero("entrada", val, "Ingreso rápido para cambio"); } catch (e) { avisar(e.message); }
     });
@@ -920,63 +1014,67 @@
         document.getElementById("ventaCliente").value = "";
         document.getElementById("ventaProductoInput").value = "";
         document.getElementById("ventaCantidadInput").value = "0";
-        document.getElementById("ventaDineroRecibido").value = "";
+        pagos = [pagoVacio()]; vueltoExtra = {};
+        renderPagos();
         renderCarrito();
     }
 
     async function procesarVenta(confirmado) {
         if (carrito.length === 0) { avisar("Agrega al menos un producto al carrito"); return; }
-        const total = carrito.reduce((s, i) => s + i.subtotal, 0);
-        const dineroRecibidoTexto = document.getElementById("ventaDineroRecibido").value;
-        if (dineroRecibidoTexto === "" || dineroRecibidoTexto === null) {
-            avisar("Debes ingresar el dinero recibido antes de cobrar la venta.");
-            document.getElementById("ventaDineroRecibido").focus();
-            return;
+        const c = cobroCalc();
+        if (!c.lineas.some(l => l.monto > 0)) { avisar("Indica cómo paga el cliente antes de cobrar."); return; }
+        for (const l of c.lineas) {
+            if (!(l.monto > 0)) { avisar("Hay una forma de pago sin monto. Complétala o quítala."); return; }
+            if (!(l.tasa > 0)) { avisar(`La moneda ${l.moneda} no tiene tasa. Pide al Jefe o al Dueño que la fije en Configuración.`); return; }
+            if (l.medio === "transferencia") {
+                l.nroTransaccion = String(l.nroTransaccion || "").trim().toUpperCase();
+                if (!/^\d{8}$/.test(String(l.nroCliente || "").trim())) { avisar("El Nro Cliente debe tener exactamente 8 dígitos."); return; }
+                if (!/^[A-Z0-9]{6,30}$/.test(l.nroTransaccion)) { avisar("El Nro Transacción debe tener entre 6 y 30 letras o números."); return; }
+            }
         }
-        const dineroRecibido = parseFloat(dineroRecibidoTexto);
-        if (isNaN(dineroRecibido) || dineroRecibido < total) {
-            avisar(`El dinero recibido (${fmtMoney(dineroRecibido||0)}) no puede ser menor al total de la venta (${fmtMoney(total)}).`);
-            document.getElementById("ventaDineroRecibido").focus();
-            return;
-        }
+        const trans = c.lineas.filter(l => l.medio === "transferencia").map(l => l.nroTransaccion);
+        if (new Set(trans).size !== trans.length) { avisar("El mismo Nro Transacción está repetido en esta venta."); return; }
+        if (c.falta > 0.005) { avisar(`Falta por cobrar ${fmtMoney(c.falta)}.`); return; }
+        if (c.vueltoCUP < -0.005) { avisar("El vuelto en otras monedas supera el vuelto total."); return; }
         let prods = await getAll("productos");
         for (const item of carrito) {
             const p = prods.find(x => x.id === item.productoId);
             if (!p || p.actual < item.cantidad) { avisar(`Stock insuficiente para ${item.productoNombre}`); return; }
         }
-        const cambioPrevisto = dineroRecibido - total;
-        const efectivoPrevio = Math.max(await getEfectivoEnCaja(), 0);
-        const faltante = Math.round((cambioPrevisto - efectivoPrevio) * 100) / 100;
-        if (faltante > 0.005 && confirmado !== true) {
-            showConfirmModal("Cambio insuficiente", `En caja hay ${fmtMoney(efectivoPrevio)} y debes devolver ${fmtMoney(cambioPrevisto)}: faltan ${fmtMoney(faltante)}. ¿Registrar la venta de todos modos? Quedará marcada para que el jefe la pueda ver.`, () => procesarVenta(true));
+        // Avisos que no bloquean: transferencia ya registrada y falta de efectivo para el vuelto
+        const avisos = [], sinFondos = [];
+        const cobrosActivos = activos(await getAll("cobros")), usadas = new Map();
+        cobrosActivos.forEach(cb => (cb.pagos || []).forEach(p => { if (p.medio === "transferencia") usadas.set(p.nroTransaccion, cb); }));
+        let repetida = false;
+        trans.forEach(n => { if (usadas.has(n)) { repetida = true; const o = usadas.get(n); avisos.push(`La transacción ${n} ya está registrada en otra venta (${o.fecha} ${o.hora}, ${o.usuario || ""}).`); } });
+        const salidas = [{ moneda: "CUP", monto: Math.max(c.vueltoCUP, 0) }, ...c.extra.map(e => ({ moneda: e.moneda, monto: e.monto }))].filter(x => x.monto > 0);
+        for (const sv of salidas) { const disp = Math.max(await getEfectivoPorMoneda(sv.moneda), 0), f = round2(sv.monto - disp); if (f > 0.005) { sinFondos.push({ moneda: sv.moneda, faltante: f }); avisos.push(`En caja hay ${fmtMon(disp, sv.moneda)} y debes devolver ${fmtMon(sv.monto, sv.moneda)}: faltan ${fmtMon(f, sv.moneda)}.`); } }
+        if (avisos.length && confirmado !== true) {
+            showConfirmModal("Revisa antes de cobrar", `${avisos.join("\n")}\n\n¿Registrar la venta de todos modos? Quedará marcada para que el jefe la pueda ver.`, () => procesarVenta(true));
             return;
         }
-        const ventaId = idUnico();
-        const cliente = document.getElementById("ventaCliente").value.trim();
-        const { fecha, hora } = fechaHoraActual();
-        const cambio = dineroRecibido - total;
-
-        let ventasNuevas = [];
+        const ventaId = idUnico(), cliente = document.getElementById("ventaCliente").value.trim(), { fecha, hora } = fechaHoraActual();
+        const faltaEq = round2(sinFondos.reduce((a, f) => a + f.faltante * tasaDe(f.moneda), 0));
+        const vueltos = [{ moneda: "CUP", monto: Math.max(c.vueltoCUP, 0), tasa: 1, equivalente: Math.max(c.vueltoCUP, 0) }, ...c.extra.map(e => ({ moneda: e.moneda, monto: e.monto, tasa: e.tasa, equivalente: e.eq }))].filter(v => v.monto > 0);
+        const ventasNuevas = [];
         carrito.forEach((item, idx) => {
-            const p = prods.find(x => x.id === item.productoId);
-            const antes = p.actual;
-            const despues = antes - item.cantidad;
+            const p = prods.find(x => x.id === item.productoId), antes = p.actual, despues = antes - item.cantidad;
             p.actual = despues;
             ventasNuevas.push({
-                id: `${ventaId}_${idx}`, ventaId, cliente,
-                productoId: p.id, productoNombre: p.nombre, unidad: p.unidad,
-                cantidadVendida: item.cantidad, precio: p.precio, importe: item.subtotal,
-                valorAntes: antes, valorDespues: despues,
-                dineroRecibido, cambio, observaciones: "", fecha, hora, cambioSinFondos: faltante > 0.005 ? faltante : 0, ...quien()
+                id: `${ventaId}_${idx}`, ventaId, cliente, productoId: p.id, productoNombre: p.nombre, unidad: p.unidad,
+                cantidadVendida: item.cantidad, precio: p.precio, importe: item.subtotal, valorAntes: antes, valorDespues: despues,
+                dineroRecibido: c.recibido, cambio: c.vuelto, observaciones: "", fecha, hora, cambioSinFondos: faltaEq, ...quien()
             });
         });
+        const cobro = { id: ventaId, ventaId, total: c.total,
+            pagos: c.lineas.map(l => ({ medio: l.medio, moneda: l.moneda, monto: l.monto, tasa: l.tasa, equivalente: l.eq, ...(l.medio === "transferencia" ? { nroCliente: String(l.nroCliente).trim(), nroTransaccion: l.nroTransaccion } : {}) })),
+            vueltos, sinFondos, repetida, fecha, hora, ...quien() };
         await saveAll("productos", prods);
-        let vents = await getAll("ventas"); vents.push(...ventasNuevas);
-        await saveAll("ventas", vents);
-
+        await saveAll("ventas", [...(await getAll("ventas")), ...ventasNuevas]);
+        await saveAll("cobros", [...(await getAll("cobros")), cobro]);
         vaciarVenta();
         await updateAllViews();
-        avisar(`Venta registrada.\nTotal: ${fmtMoney(total)}\nCambio a entregar: ${fmtMoney(cambio)}`);
+        avisar(`Venta registrada.\nTotal: ${fmtMoney(c.total)}\n` + (vueltos.length ? `Vuelto a entregar: ${vueltos.map(v => fmtMon(v.monto, v.moneda)).join(" + ")}` : "Sin vuelto."));
     }
 
     // --- OPERACIONES RECIENTES (eliminar sin dejar rastro, solo del día actual) ---
@@ -996,16 +1094,24 @@
         Object.assign(o, { anulado: true, anuladoPor: sesion ? sesion.nombre : "", anuladoPorId: sesion ? sesion.id : "", anuladoFecha: fecha, anuladoHora: hora, motivo });
     }
     window.eliminarVenta = async (ventaId) => {
-        const vents = await getAll("ventas");
+        const vents = await getAll("ventas"), cobros = await getAll("cobros");
         const lineas = vents.filter(v => v.ventaId === ventaId && !v.anulado);
         if (!lineas.length) return;
-        const impVenta = lineas.reduce((a, l) => a + l.importe, 0);
-        const dispCaja = await getEfectivoEnCaja();
-        if (impVenta > dispCaja + 0.005) { avisar(`No se puede anular esta venta: dejaría la caja en negativo (en caja hay ${fmtMoney(Math.max(dispCaja, 0))} y la venta es de ${fmtMoney(impVenta)}). Registra antes una entrada de dinero.`); return; }
-        const motivo = await pedirMotivo(`Anular la venta de ${fmtMoney(impVenta)}. Se devuelve el stock y se resta de la caja.`);
+        const impVenta = lineas.reduce((a, l) => a + l.importe, 0), cob = cobros.find(c => c.ventaId === ventaId && !c.anulado);
+        // Anular devuelve lo cobrado y recupera lo entregado como vuelto: ninguna moneda puede quedar en negativo
+        const delta = {};
+        if (cob) { (cob.pagos || []).forEach(p => { if (p.medio === "efectivo") delta[p.moneda] = (delta[p.moneda] || 0) - p.monto; }); (cob.vueltos || []).forEach(v => { delta[v.moneda] = (delta[v.moneda] || 0) + v.monto; }); }
+        else delta.CUP = -impVenta;
+        for (const cod of Object.keys(delta)) {
+            const disp = await getEfectivoPorMoneda(cod);
+            if (disp + delta[cod] < -0.005) { avisar(`No se puede anular esta venta: dejaría la caja de ${cod} en negativo (en caja hay ${fmtMon(Math.max(disp, 0), cod)} y faltarían ${fmtMon(-(disp + delta[cod]), cod)}). Registra antes una entrada de dinero.`); return; }
+        }
+        const motivo = await pedirMotivo(`Anular la venta de ${fmtMoney(impVenta)}. Se devuelve el stock y se ajusta la caja.`);
         if (motivo === null) return;
         lineas.forEach(l => marcarAnulada(l, motivo));
-        await saveAll("ventas", vents); await recalcularActuales(); await updateAllViews();
+        await saveAll("ventas", vents);
+        if (cob) { marcarAnulada(cob, motivo); await saveAll("cobros", cobros); }
+        await recalcularActuales(); await updateAllViews();
     };
 
     async function renderOperacionesRecientesMov() {
@@ -1500,16 +1606,19 @@
         document.getElementById("cajaConteoBody").innerHTML = rows.map(r => `<tr><td>${fmtCod(r.denominacion, cod)}</td><td><input type="number" min="0" step="1" value="${r.cantidad}" style="width:100px" onchange="setCajaCantidad('${r.id}', this.value)"></td><td>${fmtCod(r.cantidad * r.denominacion, cod)}</td><td><button class="small-btn danger" onclick="quitarDenominacion('${r.id}')">🗑️</button></td></tr>`).join("");
         const contado = c => round2(todas.filter(r => r.moneda === c).reduce((t, r) => t + r.cantidad * r.denominacion, 0));
         document.getElementById("cajaTotalContado").innerText = fmtCod(contado(cod), cod);
-        document.getElementById("btnUsarComoDineroRecibido").style.display = cod === "CUP" ? "" : "none";
+        document.getElementById("btnUsarComoDineroRecibido").style.display = "";
         const res = await resumenEfectivo(), estado = e => { const c = contado(e.codigo), dif = round2(c - e.final); return c === 0 && e.final !== 0 ? "Sin contar" : Math.abs(dif) < 0.005 ? "✅ Cuadra" : dif > 0 ? `Sobran ${fmtCod(dif, e.codigo)}` : `Faltan ${fmtCod(-dif, e.codigo)}`; };
         const e0 = res.find(e => e.codigo === cod);
         document.getElementById("cajaDeberia").innerText = e0 ? `Según el sistema debería haber ${fmtCod(e0.final, cod)} · ${estado(e0)}` : "";
-        document.getElementById("cajaResumen").innerHTML = res.map(e => `<div class="info-card"><div class="info-label">🧮 ${e.codigo}</div><span>${fmtCod(e.final, e.codigo)}</span><div class="small-text">Contado: ${fmtCod(contado(e.codigo), e.codigo)}<br><b>${estado(e)}</b></div></div>`).join("");
+        document.getElementById("cajaResumen").innerHTML = res.map(e => `<div class="info-card"><div class="info-label">🧮 ${e.codigo}</div><span>${fmtCod(e.final, e.codigo)}</span><div class="small-text">Contado: ${fmtCod(contado(e.codigo), e.codigo)}<br><b>${estado(e)}</b></div></div>`).join("") + resumenTransferencias(await getAll("cobros")).map(t => `<div class="info-card"><div class="info-label">🔁 Transferencias ${t.moneda}</div><span>${fmtCod(t.total, t.moneda)}</span><div class="small-text">${t.n} transferencia(s) · no entra a caja</div></div>`).join("");
     }
     async function cargarMonedasEnSelects() {
         const sel = document.getElementById("movDineroMoneda"); if (!sel) return;
         const actual = sel.value || "CUP";
-        sel.innerHTML = (await getMonedas(true)).map(m => `<option value="${m.codigo}"${m.codigo === actual ? " selected" : ""}>${m.codigo}</option>`).join("");
+        const mons = await getMonedas(true);
+        sel.innerHTML = mons.map(m => `<option value="${m.codigo}"${m.codigo === actual ? " selected" : ""}>${m.codigo}</option>`).join("");
+        const firma = mons.map(m => m.codigo + ":" + m.tasa).join("|"); MON = mons;
+        if (firma !== MON_FIRMA) { MON_FIRMA = firma; pagos.forEach(p => { if (!MON.some(m => m.codigo === p.moneda)) p.moneda = "CUP"; }); renderPagos(); }
     }
     window.setCajaCantidad = async (id, val) => {
         const rows = await getAll("conteo"), row = rows.find(r => r.id === id);
@@ -1570,11 +1679,11 @@
     });
 
     // --- AGREGACIONES PARA RESUMENES / PRINT ---
-    async function getVentasGrupos(lineas) {
-        const vents = lineas || await getAll("ventas");
+    async function getVentasGrupos(lineas, listaCobros) {
+        const vents = lineas || await getAll("ventas"), cobrosPorVenta = new Map((listaCobros || await getAll("cobros")).map(c => [c.ventaId, c]));
         const map = {};
         vents.forEach(v => {
-            if (!map[v.ventaId]) map[v.ventaId] = { ventaId: v.ventaId, cliente: v.cliente, fecha: v.fecha, hora: v.hora, productos: [], importe: 0, dineroRecibido: v.dineroRecibido, cambio: v.cambio, sinFondos: Number(v.cambioSinFondos) || 0, usuario: v.usuario || "", usuarioId: v.usuarioId || "", anulado: !!v.anulado, anuladoPor: v.anuladoPor || "", motivo: v.motivo || "" };
+            if (!map[v.ventaId]) map[v.ventaId] = { ventaId: v.ventaId, cliente: v.cliente, fecha: v.fecha, hora: v.hora, productos: [], importe: 0, dineroRecibido: v.dineroRecibido, cambio: v.cambio, sinFondos: Number(v.cambioSinFondos) || 0, usuario: v.usuario || "", usuarioId: v.usuarioId || "", cobro: cobrosPorVenta.get(v.ventaId) || null, anulado: !!v.anulado, anuladoPor: v.anuladoPor || "", motivo: v.motivo || "" };
             map[v.ventaId].productos.push(`${v.productoNombre} x${v.cantidadVendida}`);
             map[v.ventaId].importe += v.importe;
         });
@@ -1602,8 +1711,17 @@
         });
     }
 
+    function textoPago(g) {
+        if (!g.cobro) return fmtMoney(g.dineroRecibido || 0);
+        return (g.cobro.pagos || []).map(p => `${p.medio === "transferencia" ? "Transf." : "Efec."} ${fmtMon(p.monto, p.moneda)}${p.moneda !== "CUP" ? ` (=${fmtMoney(p.equivalente)})` : ""}`).join(" + ");
+    }
+    function textoVuelto(g) {
+        if (!g.cobro) return fmtMoney(g.cambio || 0);
+        const v = (g.cobro.vueltos || []).filter(x => x.monto > 0);
+        return v.length ? v.map(x => fmtMon(x.monto, x.moneda)).join(" + ") : fmtMoney(0);
+    }
     function ventaRowHTML(g) {
-        return `<tr${g.anulado ? ' class="anulada"' : ''}><td>${g.fecha}</td><td>${g.hora}</td><td>${escapeHtml(g.cliente || '-')}</td><td>${escapeHtml(g.productos.join(', '))}</td><td>${fmtMoney(g.importe)}</td><td>${fmtMoney(g.dineroRecibido || 0)}</td><td>${fmtMoney(g.cambio || 0)}${g.sinFondos > 0 ? ` <span title="Faltaron ${fmtMoney(g.sinFondos)} en caja para el cambio">⚠️</span>` : ""}</td><td>${celdaUsuario(g)}</td></tr>`;
+        return `<tr${g.anulado ? ' class="anulada"' : ''}><td>${g.fecha}</td><td>${g.hora}</td><td>${escapeHtml(g.cliente || '-')}</td><td>${escapeHtml(g.productos.join(', '))}</td><td>${fmtMoney(g.importe)}</td><td>${textoPago(g)}</td><td>${textoVuelto(g)}${g.sinFondos > 0 ? ` <span title="Faltaron ${fmtMoney(g.sinFondos)} en caja para el cambio">⚠️</span>` : ""}</td><td>${celdaUsuario(g)}</td></tr>`;
     }
     function movRowHTML(m) {
         return `<tr${m.anulado ? ' class="anulada"' : ''}><td>${m.fecha}</td><td>${m.hora}</td><td>${m.categoria}</td><td>${escapeHtml(m.detalle)}</td><td>${m.tipo}</td><td>${m.cantidad}</td><td>${celdaUsuario(m)}</td><td>${escapeHtml(m.observaciones || '')}</td></tr>`;
@@ -1617,6 +1735,9 @@
         const { slice: vSlice, totalP: vTotalP } = paginate(grupos, pagVentasActual);
         document.getElementById("ventasList").innerHTML = vSlice.map(ventaRowHTML).join("");
         document.getElementById("pagVentas").innerHTML = paginationHTML(pagVentasActual, vTotalP, "changePageVentas");
+
+        const trs = getTransferencias(await getAll("cobros"));
+        document.getElementById("transferenciasList").innerHTML = trs.map(filaTransferenciaHTML).join("") || `<tr><td colspan="6">Sin transferencias</td></tr>`;
 
         const movs = await getMovimientosCombinados();
         const { slice: mSlice, totalP: mTotalP } = paginate(movs, pagMovsActual);
@@ -1640,6 +1761,7 @@
         document.getElementById("efectivoCaja").innerText = fmtMoney(efCup ? efCup.final : 0);
         document.getElementById("efectivoOtras").innerText = resEf.filter(e => e.codigo !== "CUP").map(e => fmtCod(e.final, e.codigo)).join("  ·  ");
         document.getElementById("avisoTasasPanel").innerText = await textoAvisoTasas();
+        document.getElementById("avisoTransf").innerText = resumenTransferencias(await getAll("cobros")).map(t => `🔁 Transferencias ${fmtCod(t.total, t.moneda)} (${t.n})`).join("  ·  ");
         const sinFondos = new Set(vents.filter(v => (Number(v.cambioSinFondos) || 0) > 0).map(v => v.ventaId));
         document.getElementById("avisoCambioSinFondos").innerText = sinFondos.size ? `⚠️ ${sinFondos.size} venta(s) se registraron sin efectivo suficiente en caja para el cambio.` : "";
     }
@@ -1663,7 +1785,7 @@
     }
     async function detalleEnPartes(cid) {
         try {
-            const z = await comprimir(JSON.stringify({ v: await getAll("ventas"), m: await getAll("movimientos"), d: await getAll("movDinero") })), partes = [];
+            const z = await comprimir(JSON.stringify({ v: await getAll("ventas"), m: await getAll("movimientos"), d: await getAll("movDinero"), c: await getAll("cobros") })), partes = [];
             for (let i = 0, n = 0; i < z.length; i += 150000, n++) partes.push({ id: `${cid}-${n}`, cierreId: cid, n, datos: z.slice(i, i + 150000) });
             return partes;
         } catch (e) { return []; }
@@ -1688,22 +1810,27 @@
     function tablaEfectivoMonedas(c) {
         let arr = []; try { arr = JSON.parse(c.efectivoMonedas || "[]"); } catch (e) {}
         if (!arr.length) return "";
-        return `<h3>💱 Efectivo por moneda</h3><table><thead><tr><th>Moneda</th><th>Inicial</th><th>Cobros</th><th>Entradas</th><th>Salidas</th><th>Final</th></tr></thead><tbody>${arr.map(e => `<tr><td>${e.codigo}</td><td>${fmtCod(e.inicial, e.codigo)}</td><td>${fmtCod(e.ventas, e.codigo)}</td><td>${fmtCod(e.entradas, e.codigo)}</td><td>${fmtCod(e.salidas, e.codigo)}</td><td>${fmtCod(e.final, e.codigo)}</td></tr>`).join("")}</tbody></table>`;
+        return `<h3>💱 Efectivo por moneda</h3><table><thead><tr><th>Moneda</th><th>Inicial</th><th>Cobros</th><th>Entradas</th><th>Salidas</th><th>Final</th></tr></thead><tbody>${arr.map(e => `<tr><td>${e.codigo}</td><td>${fmtCod(e.inicial, e.codigo)}</td><td>${fmtCod(e.ventas, e.codigo)}</td><td>${fmtCod(e.entradas, e.codigo)}</td><td>${fmtCod(e.salidas, e.codigo)}</td><td>${fmtCod(e.final, e.codigo)}</td></tr>`).join("")}</tbody></table>${tablaTransferenciasCierre(c)}`;
     }
-    function tablasDetalle(grupos, movs, ipv) {
-        return `<h3>🛒 Ventas (${grupos.length})</h3><div class="detalle-scroll"><table><thead><tr><th>Fecha</th><th>Hora</th><th>Cliente</th><th>Productos</th><th>Importe</th><th>Recibido</th><th>Cambio</th><th>Usuario</th></tr></thead><tbody>${grupos.map(ventaRowHTML).join("") || '<tr><td colspan="8">Sin ventas</td></tr>'}</tbody></table></div>`
+    function tablaTransferenciasCierre(c) {
+        let arr = []; try { arr = JSON.parse(c.transferencias || "[]"); } catch (e) {}
+        return arr.length ? `<p class="small-text"><b>🔁 Transferencias (no entran a caja):</b> ${arr.map(t => `${fmtCod(t.total, t.moneda)} (${t.n})`).join(" · ")}</p>` : "";
+    }
+    function tablasDetalle(grupos, movs, ipv, transf) {
+        return `<h3>🛒 Ventas (${grupos.length})</h3><div class="detalle-scroll"><table><thead><tr><th>Fecha</th><th>Hora</th><th>Cliente</th><th>Productos</th><th>Importe</th><th>Pago</th><th>Vuelto</th><th>Usuario</th></tr></thead><tbody>${grupos.map(ventaRowHTML).join("") || '<tr><td colspan="8">Sin ventas</td></tr>'}</tbody></table></div>`
+            + `<h3>🔁 Transferencias (${(transf || []).length})</h3><div class="detalle-scroll"><table><thead><tr><th>Fecha</th><th>Hora</th><th>Monto</th><th>Nro Cliente</th><th>Nro Transacción</th><th>Usuario</th></tr></thead><tbody>${(transf || []).map(filaTransferenciaHTML).join("") || '<tr><td colspan="6">Sin transferencias</td></tr>'}</tbody></table></div>`
             + `<h3>🔁 Movimientos (${movs.length})</h3><div class="detalle-scroll"><table><thead><tr><th>Fecha</th><th>Hora</th><th>Categoría</th><th>Detalle</th><th>Tipo</th><th>Cantidad</th><th>Usuario</th><th>Observaciones / Concepto</th></tr></thead><tbody>${movs.map(movRowHTML).join("") || '<tr><td colspan="8">Sin movimientos</td></tr>'}</tbody></table></div>`
             + `<h3>📦 IPV</h3><table><thead><tr><th>Producto</th><th>Unid</th><th>Ini</th><th>Mov(Neto)</th><th>Ven(Tot)</th><th>Importe</th><th>Actual</th></tr></thead><tbody>${ipv.map(ipvRowHTML).join("") || '<tr><td colspan="7">Sin datos</td></tr>'}</tbody></table>`;
     }
     async function armarDetalle(c) {
         let ipv = []; try { ipv = JSON.parse(c.detalle || "[]"); } catch (e) {}
         const d = c.tieneDetalle ? await cargarDetalleCierre(c.id) : null;
-        return { ipv, d, grupos: d ? await getVentasGrupos(d.v) : [], movs: d ? await getMovimientosCombinados(d.m, d.d) : [] };
+        return { ipv, d, grupos: d ? await getVentasGrupos(d.v, d.c || []) : [], movs: d ? await getMovimientosCombinados(d.m, d.d) : [], transf: d ? getTransferencias(d.c || []) : [] };
     }
     window.verCierre = async (id) => {
         const c = (await getAll("cierres")).find(x => x.id === id), cont = document.getElementById("detalleCierre"); if (!c) return;
         const x = await armarDetalle(c);
-        cont.innerHTML = `<div class="card"><div class="flex-row"><h3>📅 Cierre del ${c.fecha} ${c.hora} · ${escapeHtml(c.usuario || "")}</h3><button type="button" class="small-btn secondary" onclick="document.getElementById('detalleCierre').innerHTML=''">✖ Cerrar</button></div><p class="small-text">Ventas: ${c.ventas} · Importe: ${fmtMoney(c.importe)} · Efectivo inicial: ${fmtMoney(c.efectivoInicial)} · Entradas: ${fmtMoney(c.entradas)} · Salidas: ${fmtMoney(c.salidas)} · Efectivo final: ${fmtMoney(c.efectivoFinal)}${c.anuladas ? ` · Anuladas: ${c.anuladas}` : ""}</p>${tablaEfectivoMonedas(c)}${x.d ? tablasDetalle(x.grupos, x.movs, x.ipv) : '<p class="small-text">El detalle de este cierre ya no está disponible.</p>'}<div class="grid-buttons"><button type="button" class="secondary" onclick="imprimirCierre('${c.id}')">🖨️ Imprimir cierre</button></div></div>`;
+        cont.innerHTML = `<div class="card"><div class="flex-row"><h3>📅 Cierre del ${c.fecha} ${c.hora} · ${escapeHtml(c.usuario || "")}</h3><button type="button" class="small-btn secondary" onclick="document.getElementById('detalleCierre').innerHTML=''">✖ Cerrar</button></div><p class="small-text">Ventas: ${c.ventas} · Importe: ${fmtMoney(c.importe)} · Efectivo inicial: ${fmtMoney(c.efectivoInicial)} · Entradas: ${fmtMoney(c.entradas)} · Salidas: ${fmtMoney(c.salidas)} · Efectivo final: ${fmtMoney(c.efectivoFinal)}${c.anuladas ? ` · Anuladas: ${c.anuladas}` : ""}</p>${tablaEfectivoMonedas(c)}${x.d ? tablasDetalle(x.grupos, x.movs, x.ipv, x.transf) : '<p class="small-text">El detalle de este cierre ya no está disponible.</p>'}<div class="grid-buttons"><button type="button" class="secondary" onclick="imprimirCierre('${c.id}')">🖨️ Imprimir cierre</button></div></div>`;
         cont.scrollIntoView && cont.scrollIntoView({ behavior: "smooth", block: "start" });
     };
 
@@ -1716,7 +1843,7 @@
             anuladas: new Set(vents.filter(v => v.anulado).map(v => v.ventaId)).size + movs.filter(m => m.anulado).length + movsD.filter(m => m.anulado).length,
             entradas: mdA.filter(m => monedaDe(m) === "CUP" && m.tipo === "entrada").reduce((a, m) => a + m.cantidad, 0),
             salidas: mdA.filter(m => monedaDe(m) === "CUP" && m.tipo === "salida").reduce((a, m) => a + m.cantidad, 0),
-            efectivoInicial: await getConfig("efectivoInicial", 0), efectivoFinal: await getEfectivoEnCaja(), efectivoMonedas: await resumenEfectivo(),
+            efectivoInicial: await getConfig("efectivoInicial", 0), efectivoFinal: await getEfectivoEnCaja(), efectivoMonedas: await resumenEfectivo(), transferencias: resumenTransferencias(await getAll("cobros")),
             sinFondos: new Set(vA.filter(v => (Number(v.cambioSinFondos) || 0) > 0).map(v => v.ventaId)).size,
             detalle: JSON.stringify(await getIPVRows())
         };
@@ -1729,11 +1856,11 @@
         showConfirmModal("Cerrar jornada", `Resumen del día:\n• Ventas: ${r.ventas} por ${fmtMoney(r.importe)}\n• Efectivo en caja:\n${cajas}\n\nSe guardará en "Cierres anteriores", se descargará una copia de los datos y se vaciarán las ventas y movimientos. El stock actual pasará a ser el inicial.\n\nAntes de cerrar, los demás dispositivos del negocio deberían haber sincronizado.${aviso}`, async () => {
             const { fecha, hora } = fechaHoraActual(), cid = idUnico(), previas = await getAll("cierres"), partes = await detalleEnPartes(cid);
             if (partes.length) await saveAll("cierresDet", [...(await getAll("cierresDet")), ...partes]);
-            await saveAll("cierres", [...previas, Object.assign({ id: cid, fecha, hora, usuario: sesion ? sesion.nombre : "", tieneDetalle: partes.length > 0 }, r, { efectivoMonedas: JSON.stringify(r.efectivoMonedas) })]);
+            await saveAll("cierres", [...previas, Object.assign({ id: cid, fecha, hora, usuario: sesion ? sesion.nombre : "", tieneDetalle: partes.length > 0 }, r, { efectivoMonedas: JSON.stringify(r.efectivoMonedas), transferencias: JSON.stringify(r.transferencias) })]);
             try { await exportBackupCompletoCSV("Cierre"); } catch (e) {}
             await podarDetalles(fecha, previas);
             const prods = await getAll("productos"); prods.forEach(p => p.inicial = p.actual);
-            await saveAll("productos", prods); await saveAll("movimientos", []); await saveAll("ventas", []); await saveAll("movDinero", []);
+            await saveAll("productos", prods); await saveAll("movimientos", []); await saveAll("ventas", []); await saveAll("movDinero", []); await saveAll("cobros", []);
             carrito = [];
             await saveAllRaw("conteo", (await getAll("conteo")).map(x => ({ ...x, cantidad: 0 })));
             for (const e of r.efectivoMonedas) await setConfig(claveInicial(e.codigo), e.final);   // lo que queda en caja pasa a la nueva jornada
@@ -1769,7 +1896,7 @@
         const c = (await getAll("cierres")).find(x => x.id === id); if (!c) return;
         const x = await armarDetalle(c);
         const cab = `<h2>Cierre de jornada</h2><p class="print-meta">Cerrado el ${c.fecha} ${c.hora} por ${escapeHtml(c.usuario || "")}</p><p class="print-total">Ventas: ${c.ventas} · Importe vendido: ${fmtMoney(c.importe)} · Efectivo inicial: ${fmtMoney(c.efectivoInicial)} · Entradas: ${fmtMoney(c.entradas)} · Salidas: ${fmtMoney(c.salidas)} · Efectivo final: ${fmtMoney(c.efectivoFinal)}${c.anuladas ? ` · Anuladas: ${c.anuladas}` : ""}</p>`;
-        imprimirConTitulo("Cierre_" + c.fecha, cab + tablaEfectivoMonedas(c) + (x.d ? tablasDetalle(x.grupos, x.movs, x.ipv) : `<table><thead><tr><th>Producto</th><th>Unid</th><th>Ini</th><th>Mov(Neto)</th><th>Ven(Tot)</th><th>Importe</th><th>Actual</th></tr></thead><tbody>${x.ipv.map(ipvRowHTML).join("")}</tbody></table>`));
+        imprimirConTitulo("Cierre_" + c.fecha, cab + tablaEfectivoMonedas(c) + (x.d ? tablasDetalle(x.grupos, x.movs, x.ipv, x.transf) : `<table><thead><tr><th>Producto</th><th>Unid</th><th>Ini</th><th>Mov(Neto)</th><th>Ven(Tot)</th><th>Importe</th><th>Actual</th></tr></thead><tbody>${x.ipv.map(ipvRowHTML).join("")}</tbody></table>`));
     };
 
     // --- IMPRESIÓN (con fecha/hora y nombre de archivo sugerido) ---
@@ -1787,7 +1914,7 @@
         if (tipo === 'ventas') {
             const grupos = await getVentasGrupos();
             prefijo = "Ventas";
-            html = `<h2>Resumen de Ventas</h2><p class="print-meta">Generado: ${fechaHoraTexto()}</p><table><thead><tr><th>Fecha</th><th>Hora</th><th>Cliente</th><th>Productos</th><th>Importe</th><th>Recibido</th><th>Cambio</th><th>Usuario</th></tr></thead><tbody>${grupos.map(ventaRowHTML).join("")}</tbody></table>`;
+            html = `<h2>Resumen de Ventas</h2><p class="print-meta">Generado: ${fechaHoraTexto()}</p><table><thead><tr><th>Fecha</th><th>Hora</th><th>Cliente</th><th>Productos</th><th>Importe</th><th>Pago</th><th>Vuelto</th><th>Usuario</th></tr></thead><tbody>${grupos.map(ventaRowHTML).join("")}</tbody></table>`;
         } else if (tipo === 'movimientos') {
             const movs = await getMovimientosCombinados();
             prefijo = "Movimientos";
@@ -1815,7 +1942,7 @@
         const rows = await getIPVRows();
         const totalIPV = rows.reduce((s, r) => s + r.importe, 0);
         const html = `
-            <h2>Resumen de Ventas</h2><p class="print-meta">Generado: ${fechaHoraTexto()}</p><table><thead><tr><th>Fecha</th><th>Hora</th><th>Cliente</th><th>Productos</th><th>Importe</th><th>Recibido</th><th>Cambio</th><th>Usuario</th></tr></thead><tbody>${grupos.map(ventaRowHTML).join("")}</tbody></table>
+            <h2>Resumen de Ventas</h2><p class="print-meta">Generado: ${fechaHoraTexto()}</p><table><thead><tr><th>Fecha</th><th>Hora</th><th>Cliente</th><th>Productos</th><th>Importe</th><th>Pago</th><th>Vuelto</th><th>Usuario</th></tr></thead><tbody>${grupos.map(ventaRowHTML).join("")}</tbody></table>
             <h2>Resumen de Movimientos</h2><p class="print-meta">Generado: ${fechaHoraTexto()}</p><table><thead><tr><th>Fecha</th><th>Hora</th><th>Categoría</th><th>Detalle</th><th>Tipo</th><th>Cantidad</th><th>Usuario</th><th>Observaciones / Concepto</th></tr></thead><tbody>${movs.map(movRowHTML).join("")}</tbody></table>
             <h2>IPV - Inventario y Productos Vendidos</h2><p class="print-meta">Generado: ${fechaHoraTexto()}</p><p class="print-total">Importe total vendido: ${fmtMoney(totalIPV)}</p><table><thead><tr><th>Producto</th><th>Unid</th><th>Ini</th><th>Mov(Neto)</th><th>Ven(Tot)</th><th>Importe</th><th>Actual</th></tr></thead><tbody>${rows.map(ipvRowHTML).join("")}</tbody></table>
         `;
@@ -1850,9 +1977,10 @@
         csv += "## MOVIMIENTOS\n" + toCSV(m, ['id', 'productoId', 'productoNombre', 'unidad', 'precio', 'tipo', 'cantidad', 'valorAntes', 'valorDespues', 'observaciones', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo', 'concepto']) + "\n\n";
         csv += "## VENTAS\n" + toCSV(v, ['id', 'ventaId', 'cliente', 'productoId', 'productoNombre', 'unidad', 'cantidadVendida', 'precio', 'importe', 'valorAntes', 'valorDespues', 'dineroRecibido', 'cambio', 'observaciones', 'fecha', 'hora', 'cambioSinFondos', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']) + "\n\n";
         csv += "## MOVIMIENTOS_DINERO\n" + toCSV(md, ['id', 'tipo', 'cantidad', 'concepto', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo', 'moneda']) + "\n\n";
+        csv += "## COBROS\n" + toCSV((await getAll("cobros")).map(x => ({ ...x, pagos: JSON.stringify(x.pagos || []), vueltos: JSON.stringify(x.vueltos || []), sinFondos: JSON.stringify(x.sinFondos || []) })), ['id', 'ventaId', 'total', 'pagos', 'vueltos', 'sinFondos', 'repetida', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']) + "\n\n";
         csv += "## MONEDAS\n" + toCSV((await getAll("monedas")).map(x => ({ ...x, denominaciones: JSON.stringify(x.denominaciones || []) })), ['id', 'codigo', 'nombre', 'tasa', 'principal', 'activa', 'orden', 'actualizada', 'denominaciones']) + "\n\n";
         csv += "## CONFIG\n" + toCSV(cfg, ['clave', 'valor']) + "\n\n";
-        csv += "## CIERRES\n" + toCSV(cie, ['id', 'fecha', 'hora', 'usuario', 'ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos', 'detalle', 'tieneDetalle', 'efectivoMonedas']) + "\n\n";
+        csv += "## CIERRES\n" + toCSV(cie, ['id', 'fecha', 'hora', 'usuario', 'ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos', 'detalle', 'tieneDetalle', 'efectivoMonedas', 'transferencias']) + "\n\n";
         csv += "## CIERRES_DETALLE\n" + toCSV(cdet, ['id', 'cierreId', 'n', 'datos']) + "\n";
 
         const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csv], { type: "text/csv;charset=utf-8" });
@@ -1864,7 +1992,7 @@
         reader.onload = async (e) => {
             try {
                 const sections = e.target.result.split(/##\s+/).filter(s => s.trim() !== "");
-                let prods = [], movs = [], vents = [], movsDinero = [], monedas = [], cfg = [], cierres = [], cdet = [];
+                let prods = [], movs = [], vents = [], movsDinero = [], monedas = [], cobrosImp = [], cfg = [], cierres = [], cdet = [];
                 for (let sec of sections) {
                     const firstLineEnd = sec.indexOf('\n');
                     const tableName = sec.substring(0, firstLineEnd).trim();
@@ -1873,10 +2001,11 @@
                     else if (tableName.startsWith("MOVIMIENTOS_DINERO")) movsDinero = parseCSVData(csvContent, ['id', 'tipo', 'cantidad', 'concepto', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo', 'moneda']);
                     else if (tableName.startsWith("MOVIMIENTOS")) movs = parseCSVData(csvContent, ['id', 'productoId', 'productoNombre', 'unidad', 'precio', 'tipo', 'cantidad', 'valorAntes', 'valorDespues', 'observaciones', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo', 'concepto']);
                     else if (tableName.startsWith("VENTAS")) vents = parseCSVData(csvContent, ['id', 'ventaId', 'cliente', 'productoId', 'productoNombre', 'unidad', 'cantidadVendida', 'precio', 'importe', 'valorAntes', 'valorDespues', 'dineroRecibido', 'cambio', 'observaciones', 'fecha', 'hora', 'cambioSinFondos', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']);
+                    else if (tableName.startsWith("COBROS")) cobrosImp = parseCSVData(csvContent, ['id', 'ventaId', 'total', 'pagos', 'vueltos', 'sinFondos', 'repetida', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']).map(x => { x.total = Number(x.total) || 0; x.repetida = x.repetida === "true"; ["pagos", "vueltos", "sinFondos"].forEach(k => { try { x[k] = JSON.parse(x[k] || "[]"); } catch (e) { x[k] = []; } }); return x; });
                     else if (tableName.startsWith("MONEDAS")) monedas = parseCSVData(csvContent, ['id', 'codigo', 'nombre', 'tasa', 'principal', 'activa', 'orden', 'actualizada', 'denominaciones']).map(x => { x.tasa = Number(x.tasa) || 0; x.orden = Number(x.orden) || 0; x.principal = x.principal === "true"; x.activa = x.activa === "true"; try { x.denominaciones = JSON.parse(x.denominaciones || "[]"); } catch (e) { x.denominaciones = []; } return x; });
                     else if (tableName.startsWith("CONFIG")) cfg = parseCSVData(csvContent, ['clave', 'valor']);
                     else if (tableName.startsWith("CIERRES_DETALLE")) cdet = parseCSVData(csvContent, ['id', 'cierreId', 'n', 'datos']).map(p => { p.n = Number(p.n) || 0; return p; });
-                    else if (tableName.startsWith("CIERRES")) cierres = parseCSVData(csvContent, ['id', 'fecha', 'hora', 'usuario', 'ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos', 'detalle', 'tieneDetalle', 'efectivoMonedas']).map(c => { ['ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos'].forEach(k => c[k] = Number(c[k]) || 0); c.detalle = c.detalle || "[]"; c.efectivoMonedas = c.efectivoMonedas || "[]"; c.tieneDetalle = c.tieneDetalle === "true"; return c; });
+                    else if (tableName.startsWith("CIERRES")) cierres = parseCSVData(csvContent, ['id', 'fecha', 'hora', 'usuario', 'ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos', 'detalle', 'tieneDetalle', 'efectivoMonedas', 'transferencias']).map(c => { ['ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos'].forEach(k => c[k] = Number(c[k]) || 0); c.detalle = c.detalle || "[]"; c.efectivoMonedas = c.efectivoMonedas || "[]"; c.transferencias = c.transferencias || "[]"; c.tieneDetalle = c.tieneDetalle === "true"; return c; });
                 }
                 showConfirmModal("Importar Backup", "Reemplazará TODA la base de datos. ¿Continuar?", async () => {
                     if (prods.length > 0) await saveAll("productos", prods);
@@ -1884,6 +2013,7 @@
                     if (vents.length > 0) await saveAll("ventas", vents);
                     await saveAll("movDinero", movsDinero);
                     if (monedas.length > 0) await saveAll("monedas", monedas);
+                    if (cobrosImp.length > 0) await saveAll("cobros", cobrosImp);
                     if (cfg.length > 0) await saveAll("config", cfg);
                     if (cierres.length > 0) await saveAll("cierres", cierres);
                     if (cdet.length > 0) await saveAll("cierresDet", cdet);
@@ -1931,16 +2061,8 @@
 
         // Ventas (carrito)
         document.getElementById("btnAgregarCarrito").addEventListener("click", agregarAlCarrito);
-        document.getElementById("ventaDineroRecibido").addEventListener("input", actualizarCambio);
-        document.getElementById("btnPagoExacto").addEventListener("click", () => {
-            const total = carrito.reduce((s, i) => s + i.subtotal, 0);
-            document.getElementById("ventaDineroRecibido").value = total;
-            actualizarCambio();
-        });
         document.getElementById("btnCobrarVenta").addEventListener("click", () => procesarVenta());
-        const pr = document.getElementById("pagoRapido");
-        pr.innerHTML = `<span class="small-text">Recibido:</span>` + [500, 1000, 2000, 5000, 10000, 20000].map(v => `<button type="button" class="small-btn secondary" data-v="${v}">${v}</button>`).join("");
-        pr.addEventListener("click", e => { const b = e.target.closest("button[data-v]"); if (!b) return; document.getElementById("ventaDineroRecibido").value = b.dataset.v; actualizarCambio(); });
+        iniciarEventosCobro(); renderPagos();
         document.getElementById("btnCancelarVenta").addEventListener("click", () => showConfirmModal("Vaciar venta", "¿Vaciar el carrito y cancelar la venta en curso?", vaciarVenta));
 
         // Caja
@@ -1959,9 +2081,9 @@
             rows.forEach(r => { if (r.moneda === cod) r.cantidad = 0; }); await saveAllRaw("conteo", rows); await renderCaja();
         }));
         document.getElementById("btnUsarComoDineroRecibido").addEventListener("click", async () => {
-            const total = (await getAll("conteo")).filter(r => r.moneda === "CUP").reduce((t, r) => t + r.cantidad * r.denominacion, 0);
-            document.getElementById("ventaDineroRecibido").value = total;
-            actualizarCambio();
+            const cod = document.getElementById("cajaMoneda").value || "CUP", total = round2((await getAll("conteo")).filter(r => r.moneda === cod).reduce((t, r) => t + r.cantidad * r.denominacion, 0));
+            if (!(total > 0)) { avisar("El conteo de " + cod + " está en 0."); return; }
+            usarComoPago(cod, total);
             document.querySelector('.tab-btn[data-tab="venta"]').click();
         });
 
@@ -1988,7 +2110,7 @@
         });
         document.getElementById("btnReiniciarSistema").onclick = () => showTextModal("⚠️ Eliminar todo", "Se borrarán TODOS los datos del negocio en todos sus dispositivos: productos, ventas, movimientos, caja, configuración y cierres. Antes se descargará una copia de seguridad. No se puede deshacer.", sesion.negocioNombre, async () => {
             await copiaAntes();
-            for (const c of ["productos", "movimientos", "ventas", "movDinero", "config", "cierres", "cierresDet", "monedas"]) await saveAll(c, []);
+            for (const c of ["productos", "movimientos", "ventas", "movDinero", "config", "cierres", "cierresDet", "monedas", "cobros"]) await saveAll(c, []);
             await rawClear("conteo");
             carrito = []; renderCarrito(); await updateAllViews(); await renderCaja();
             avisar("Se eliminaron todos los datos del negocio.");
