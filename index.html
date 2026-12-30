@@ -103,6 +103,12 @@
     .campo{margin-bottom:0.8rem;}
     .print-head{margin-bottom:0.5rem;} .print-head div:first-child{font-size:1.3rem; font-weight:800;}
     .modal-body{white-space:pre-line;}
+    .ayuda-oculta{display:none !important;}
+    .ayuda-btn{width:1.45rem; height:1.45rem; border-radius:50%; border:1.5px solid #0f4c81; background:#fff; color:#0f4c81; font-weight:800; font-size:0.8rem; line-height:1; padding:0; margin-left:0.5rem; cursor:pointer; vertical-align:middle; box-shadow:none; flex:0 0 auto;}
+    #ayudaFlotante{position:fixed; z-index:10002; display:none; max-width:min(360px, calc(100vw - 24px)); background:#fff; border:1px solid #cbd5e1; border-radius:0.8rem; box-shadow:0 12px 30px rgba(15,23,42,0.25); padding:0.9rem 2.4rem 0.9rem 1rem; font-size:0.9rem; line-height:1.45; color:#334155; white-space:pre-line;}
+    #ayudaFlotante.active{display:block;}
+    #ayudaCerrar{position:absolute; top:0.35rem; right:0.4rem; width:1.7rem; height:1.7rem; padding:0; border:0; background:transparent; color:#64748b; font-size:1rem; cursor:pointer; box-shadow:none;}
+    @media print{.ayuda-btn, #ayudaFlotante{display:none !important;}}
     .detalle-scroll{max-height:60vh; overflow:auto; margin-bottom:1rem;}
     #printArea .detalle-scroll{max-height:none; overflow:visible;}
     .anulada td{color:#94a3b8; text-decoration:line-through;}
@@ -190,6 +196,7 @@
             <p id="avisoAnuladas" class="small-text"></p>
             <p id="avisoTasasPanel" class="small-text" style="color:#b45309; font-weight:800;"></p>
             <p id="avisoTransf" class="small-text" style="font-weight:800;"></p>
+            <div id="avisoArqueos" class="small-text" style="color:#b91c1c; font-weight:800; line-height:1.6;"></div>
             <p id="avisoCambioSinFondos" class="small-text" style="color:#dc2626; font-weight:800;"></p>
         </div>
     </div>
@@ -220,7 +227,8 @@
                 <div class="total-value" id="carritoTotal">$0.00</div>
             </div>
 
-            <h3 style="margin:1.4rem 0 0.6rem;">💳 Forma de pago</h3>
+            <h3 style="margin:1.4rem 0 0.6rem;">Forma de pago <button type="button" class="ayuda-btn" data-ayuda="ay15" aria-label="Ayuda">?</button></h3>
+            <p class="small-text ayuda-oculta" id="ay15">Elige cómo paga el cliente: efectivo o transferencia, en cualquier moneda activa. Puedes combinar varias formas de pago con "Agregar otra forma de pago". Si el cliente paga de más, el vuelto sale en CUP salvo que indiques parte en otra moneda. Las transferencias no entran a la caja de efectivo y piden el número del cliente y el de la transacción.</p>
             <div id="pagosLista"></div>
             <div class="grid-buttons" style="margin-top:0.2rem;"><button type="button" id="btnAgregarPago" class="secondary">➕ Agregar otra forma de pago</button></div>
             <div class="venta-total-row" style="margin-top:1rem;">
@@ -237,8 +245,8 @@
         </div>
 
         <div class="card">
-            <h3>🕓 Operaciones recientes (hoy)</h3>
-            <p class="small-text">Puedes anular una venta registrada por error mientras no se haya iniciado un nuevo día. Queda en el historial marcada como anulada, con quién la anuló y el motivo; no suma en totales, stock ni caja.</p>
+            <h3>🕓 Operaciones recientes (hoy)<button type="button" class="ayuda-btn" data-ayuda="ay1" aria-label="Ayuda">?</button></h3>
+            <p class="small-text ayuda-oculta" id="ay1">Puedes anular una venta registrada por error mientras no se haya iniciado un nuevo día. Queda en el historial marcada como anulada, con quién la anuló y el motivo; no suma en totales, stock ni caja.</p>
             <table><thead><tr><th>Hora</th><th>Cliente</th><th>Productos</th><th>Importe</th><th>Usuario</th><th></th></tr></thead><tbody id="ventaRecientesBody"></tbody></table>
         </div>
     </div>
@@ -246,22 +254,19 @@
     <!-- CAJA -->
     <div id="caja" class="tab-pane">
         <div class="card">
-            <h2>🧮 Efectivo en caja</h2>
-            <p class="small-text">Lo que dice el sistema por moneda (efectivo inicial + cobros + entradas − salidas), comparado con lo que has contado.</p>
+            <h2>🧮 Efectivo en caja<button type="button" class="ayuda-btn" data-ayuda="ay2" aria-label="Ayuda">?</button></h2>
+            <p class="small-text ayuda-oculta" id="ay2">Lo que dice el sistema por moneda (efectivo inicial + cobros + entradas − salidas), comparado con lo que has contado.</p>
             <div class="flex-row" id="cajaResumen"></div>
+            <div class="grid-buttons" style="margin-top:1rem;"><button type="button" id="btnImprimirCajaMonedas" class="secondary">🖨️ Imprimir movimientos y totales por moneda</button></div>
         </div>
         <div class="card">
-            <h2>Conteo de efectivo<br> (arqueo de caja)</h2>
-            <p class="small-text">Cuenta los billetes y monedas de cada moneda. El conteo queda guardado en este dispositivo aunque recargues la página.</p>
+            <h2>Conteo de efectivo<br> (arqueo de caja)<button type="button" class="ayuda-btn" data-ayuda="ay3" aria-label="Ayuda">?</button></h2>
+            <p class="small-text ayuda-oculta" id="ay3">Cuenta los billetes y monedas de cada moneda. La lista de billetes la define el Jefe o el Dueño en Configuración. El conteo queda guardado en este dispositivo aunque recargues la página.</p>
             <div style="max-width:260px;"><label>Moneda</label><select id="cajaMoneda"></select></div>
             <table style="margin-top:1rem;">
-                <thead><tr><th>Denominación</th><th>Cantidad</th><th>Subtotal</th><th></th></tr></thead>
+                <thead><tr><th>Denominación</th><th>Cantidad</th><th>Subtotal</th></tr></thead>
                 <tbody id="cajaConteoBody"></tbody>
             </table>
-            <div class="flex-row" style="margin-top:0.9rem; align-items:flex-end;">
-                <div style="flex:1"><label>Agregar denominación</label><input type="number" id="nuevaDenominacion" step="any" min="0.01" placeholder="Ej: 200"></div>
-                <div style="flex:0.6"><button type="button" id="btnAgregarDenominacion" class="secondary">➕ Agregar</button></div>
-            </div>
             <div class="venta-total-row" style="margin-top:1.2rem;">
                 <div class="total-label">Total contado</div>
                 <div class="total-value" id="cajaTotalContado">CUP 0.00</div>
@@ -271,6 +276,13 @@
                 <button id="btnUsarComoDineroRecibido" class="primary">➡️ Usar como dinero recibido en la venta</button>
                 <button id="btnLimpiarCaja" class="danger">🗑️ Reiniciar conteo</button>
             </div>
+        </div>
+
+        <div class="card" id="cardArqueo">
+            <h2>🧾 Cierre del vendedor <button type="button" class="ayuda-btn" data-ayuda="ay16" aria-label="Ayuda">?</button></h2>
+            <p class="small-text ayuda-oculta" id="ay16">Haz el arqueo de la caja al terminar tu turno: cuenta los billetes de cada moneda y el sistema los compara con lo que debería haber. Si no hay diferencia puedes imprimir el documento del cierre. Si hay diferencia, escribe la explicación: el cierre se guarda marcado y lo ven el Jefe y el Dueño, que son quienes pueden imprimirlo. Este cierre no vacía el día: eso lo hace el cierre y apertura de jornada. Lo que cuentas aquí es independiente del conteo de arriba.</p>
+            <div id="arqueoInicio"><div class="grid-buttons"><button type="button" id="btnIniciarArqueo" class="primary">🧾 Iniciar cierre del vendedor</button></div></div>
+            <div id="arqueoForm" style="display:none;"></div>
         </div>
     </div>
 
@@ -294,8 +306,8 @@
         </div>
 
         <div class="card">
-            <h2>Movimiento de dinero</h2>
-            <p class="small-text">Para entradas o salidas de efectivo que no son ventas de productos (pagos a proveedores, retiros, aportes de caja, etc). Se refleja en el efectivo en caja y en Resúmenes.</p>
+            <h2>Movimiento de dinero<button type="button" class="ayuda-btn" data-ayuda="ay4" aria-label="Ayuda">?</button></h2>
+            <p class="small-text ayuda-oculta" id="ay4">Para entradas o salidas de efectivo que no son ventas de productos (pagos a proveedores, retiros, aportes de caja, etc). Se refleja en el efectivo en caja y en Resúmenes.</p>
             <form id="movimientoDineroForm">
                 <div class="flex-row" style="align-items:flex-end;">
                     <div style="flex:1"><label>Moneda</label><select id="movDineroMoneda"></select></div>
@@ -308,8 +320,8 @@
         </div>
 
         <div class="card">
-            <h3>🕓 Operaciones recientes (hoy)</h3>
-            <p class="small-text">Puedes anular un movimiento registrado por error mientras no se haya iniciado un nuevo día. Queda en el historial marcada como anulada, con quién la anuló y el motivo; no suma en totales, stock ni caja.</p>
+            <h3>🕓 Operaciones recientes (hoy)<button type="button" class="ayuda-btn" data-ayuda="ay5" aria-label="Ayuda">?</button></h3>
+            <p class="small-text ayuda-oculta" id="ay5">Puedes anular un movimiento registrado por error mientras no se haya iniciado un nuevo día. Queda en el historial marcada como anulada, con quién la anuló y el motivo; no suma en totales, stock ni caja.</p>
             <table><thead><tr><th>Hora</th><th>Categoría</th><th>Detalle</th><th>Tipo</th><th>Cantidad</th><th>Usuario</th><th>Observaciones / Concepto</th><th></th></tr></thead><tbody id="movRecientesBody"></tbody></table>
         </div>
     </div>
@@ -328,9 +340,15 @@
         </div>
 
         <div class="card">
-            <div class="flex-row"><h3>🔁 Transferencias</h3></div>
-            <p class="small-text">No entran a la caja de efectivo. Cada una se anota con el número del cliente y el de la transacción.</p>
+            <div class="flex-row"><h3>📲 Transferencias<button type="button" class="ayuda-btn" data-ayuda="ay6" aria-label="Ayuda">?</button></h3></div>
+            <p class="small-text ayuda-oculta" id="ay6">No entran a la caja de efectivo. Cada una se anota con el número del cliente y el de la transacción.</p>
             <table><thead><tr><th>Fecha</th><th>Hora</th><th>Monto</th><th>Nro Cliente</th><th>Nro Transacción</th><th>Usuario</th></tr></thead><tbody id="transferenciasList"></tbody></table>
+        </div>
+
+        <div class="card">
+            <div class="flex-row"><h3>🧾 Cierres del vendedor <button type="button" class="ayuda-btn" data-ayuda="ay17" aria-label="Ayuda">?</button></h3></div>
+            <p class="small-text ayuda-oculta" id="ay17">Arqueos de caja hechos por los vendedores en la jornada en curso. Un cierre con diferencia solo lo imprime el Jefe o el Dueño.</p>
+            <table><thead><tr><th>Hora</th><th>Usuario</th><th>Resultado</th><th>Explicación</th><th></th></tr></thead><tbody id="arqueosList"></tbody></table>
         </div>
 
         <div class="card">
@@ -371,8 +389,8 @@
     <!-- LICENCIA -->
     <div id="licencia" class="tab-pane">
         <div class="card"><h2>Licencia</h2><div id="licEstado"></div></div>
-        <div class="card"><h3>Activar un código de licencia</h3>
-            <p class="small-text">Pega el código que te entregó el administrador. Si ya hay una licencia, la nueva la reemplaza.</p>
+        <div class="card"><h3>Activar un código de licencia<button type="button" class="ayuda-btn" data-ayuda="ay7" aria-label="Ayuda">?</button></h3>
+            <p class="small-text ayuda-oculta" id="ay7">Pega el código que te entregó el administrador. Si ya hay una licencia, la nueva la reemplaza.</p>
             <textarea id="licCodigo" rows="4" placeholder="LIC1...." style="font-family:monospace; font-size:0.8rem;"></textarea>
             <div class="grid-buttons"><button type="button" class="primary" onclick="activarDesdeTab()">🔑 Activar licencia</button></div>
             <p id="licMensaje" style="font-weight:800; margin-top:0.8rem;"></p>
@@ -384,7 +402,7 @@
         <div class="card"><h2>Negocios</h2>
             <div class="flex-row" style="align-items:flex-end;"><div style="flex:2"><label>Nombre del negocio*</label><input type="text" id="nuevoNegocio"></div><div style="flex:1"><button type="button" class="primary" onclick="agregarNegocio()">➕ Crear negocio</button></div></div>
         </div>
-        <div class="card"><h2>Nuevo usuario</h2>
+        <div class="card"><h2>Nuevo usuario<button type="button" class="ayuda-btn" data-ayuda="ay8" aria-label="Ayuda">?</button></h2>
             <div class="flex-row" style="align-items:flex-end;">
                 <div style="flex:1.5"><label>Negocio*</label><select id="usNegocio"></select></div>
                 <div style="flex:1"><label>Rol*</label><select id="usRol"><option value="vendedor">Vendedor</option><option value="jefe">Jefe</option><option value="dueno">Dueño</option></select></div>
@@ -393,7 +411,7 @@
                 <div style="flex:1"><label>Contraseña inicial* (mín. 8)</label><input type="password" id="usPin" autocomplete="new-password"></div>
                 <div style="flex:1"><button type="button" class="success" onclick="agregarUsuario()">➕ Crear usuario</button></div>
             </div>
-            <p class="small-text">Vendedor: Ventas, Caja, Movimientos y Resúmenes. Jefe: Panel Principal, Resúmenes, Inventario y Configuración. Dueño: todo lo anterior, para quien atiende solo el negocio.</p>
+            <p class="small-text ayuda-oculta" id="ay8">Vendedor: Ventas, Caja, Movimientos y Resúmenes. Jefe: Panel Principal, Resúmenes, Inventario y Configuración. Dueño: todo lo anterior, para quien atiende solo el negocio.</p>
         </div>
         <div id="usuariosLista"></div>
     </div>
@@ -401,15 +419,15 @@
     <!-- CONFIGURACIÓN -->
     <div id="configuracion" class="tab-pane">
         <div class="card">
-            <h2>🌅 Cierre y apertura de jornada</h2>
-            <p class="small-text">Al cerrar la jornada se guarda un resumen del día en "Cierres anteriores", se descarga una copia de los datos y se vacían las ventas y los movimientos para empezar el nuevo día. El stock actual pasa a ser el stock inicial y el conteo de caja vuelve a cero.</p>
+            <h2>🌅 Cierre y apertura de jornada<button type="button" class="ayuda-btn" data-ayuda="ay9" aria-label="Ayuda">?</button></h2>
+            <p class="small-text ayuda-oculta" id="ay9">Al cerrar la jornada se guarda un resumen del día en "Cierres anteriores", se descarga una copia de los datos y se vacían las ventas y los movimientos para empezar el nuevo día. El stock actual pasa a ser el stock inicial y el conteo de caja vuelve a cero.</p>
             <p id="infoCierre" class="small-text" style="font-weight:700;"></p>
             <div class="grid-buttons"><button id="btnCierreJornada" class="success">🌅 Cerrar jornada y abrir una nueva</button></div>
         </div>
 
         <div class="card">
-            <h3>🗂️ Cierres anteriores</h3>
-            <p class="small-text">Se conserva el detalle completo (ventas y movimientos) del mes en curso y del mes anterior. De los meses más antiguos quedan el resumen y el IPV de cada día.</p>
+            <h3>🗂️ Cierres anteriores<button type="button" class="ayuda-btn" data-ayuda="ay10" aria-label="Ayuda">?</button></h3>
+            <p class="small-text ayuda-oculta" id="ay10">Se conserva el detalle completo (ventas y movimientos) del mes en curso y del mes anterior. De los meses más antiguos quedan el resumen y el IPV de cada día.</p>
             <table><thead><tr><th>Cierre</th><th>Usuario</th><th>Ventas</th><th>Importe</th><th>Efectivo final</th><th></th></tr></thead><tbody id="cierresList"></tbody></table>
         </div>
 
@@ -421,9 +439,9 @@
         </div>
 
         <div class="card">
-            <h2>💱 Monedas y tasas del día</h2>
-            <p class="small-text">La moneda principal es CUP. La tasa indica cuántos CUP vale 1 unidad de cada moneda (por ejemplo, USD = 980). Una moneda queda disponible en la caja cuando está activa y tiene tasa. La columna Billetes es la lista que usan los dispositivos que aún no tienen conteo de esa moneda.</p>
-            <table><thead><tr><th>Moneda</th><th>Tasa (CUP por 1)</th><th>Actualizada</th><th>Estado</th><th>Billetes</th></tr></thead><tbody id="monedasList"></tbody></table>
+            <h2>💱 Monedas y tasas del día<button type="button" class="ayuda-btn" data-ayuda="ay11" aria-label="Ayuda">?</button></h2>
+            <p class="small-text ayuda-oculta" id="ay11">La moneda principal es CUP. La tasa indica cuántos CUP vale 1 unidad de cada moneda (por ejemplo, USD = 980). Una moneda queda disponible en la caja cuando está activa y tiene tasa. La columna Billetes es la lista oficial de cada moneda: todos los dispositivos cuentan con ella. Si quitas un billete, desaparece de las cajas donde esté en 0; si alguien lo tiene contado, se queda hasta que reinicie su conteo.</p>
+            <table><thead><tr><th>Moneda</th><th>Tasa (CUP por 1)</th><th>Actualizada</th><th>Estado</th><th>Billetes (lista oficial)</th></tr></thead><tbody id="monedasList"></tbody></table>
             <p id="avisoTasas" class="small-text" style="color:#b45309; font-weight:800;"></p>
             <div class="flex-row" style="align-items:flex-end; margin-top:1rem;">
                 <div style="flex:1"><label>Código*</label><input type="text" id="nuevaMonedaCodigo" maxlength="5" placeholder="MLC" autocapitalize="characters"></div>
@@ -434,8 +452,8 @@
         </div>
 
         <div class="card">
-            <h2>📦 Inventario</h2>
-            <p class="small-text">Exporta o importa solo la lista de productos (CSV). Al importar se reemplazan los productos actuales.</p>
+            <h2>📦 Inventario<button type="button" class="ayuda-btn" data-ayuda="ay12" aria-label="Ayuda">?</button></h2>
+            <p class="small-text ayuda-oculta" id="ay12">Exporta o importa solo la lista de productos (CSV). Al importar se reemplazan los productos actuales.</p>
             <div class="grid-buttons" style="margin-top:1rem;">
                 <button id="exportarProductosCSV" class="secondary">📤 Exportar inventario (CSV)</button>
                 <button id="importarProductosBtn" class="secondary">📥 Importar inventario (CSV)</button>
@@ -444,8 +462,8 @@
         </div>
 
         <div class="card">
-            <h2>💾 Sistema completo</h2>
-            <p class="small-text">Genera un solo archivo CSV con Productos, Movimientos, Ventas, Movimientos de dinero, Caja, Configuración y Cierres, divididos por secciones. Ideal para leer en Excel o restaurar el sistema.</p>
+            <h2>💾 Sistema completo<button type="button" class="ayuda-btn" data-ayuda="ay13" aria-label="Ayuda">?</button></h2>
+            <p class="small-text ayuda-oculta" id="ay13">Genera un solo archivo CSV con Productos, Movimientos, Ventas, Movimientos de dinero, Caja, Configuración y Cierres, divididos por secciones. Ideal para leer en Excel o restaurar el sistema.</p>
             <div class="grid-buttons" style="margin-top:1rem;">
                 <button id="btnExportarBackupCompleto" class="secondary">📤 Exportar sistema completo (CSV)</button>
                 <button id="btnImportarBackupCompleto" class="secondary">📥 Importar sistema completo (CSV)</button>
@@ -455,8 +473,9 @@
         </div>
 
         <div class="card danger-zone" id="zonaPeligro">
-            <h2>⚠️ Zona de peligro</h2>
-            <p class="small-text">Solo el Dueño ve estas acciones. Antes de borrar se descarga una copia de seguridad y se pide escribir el nombre del negocio. En un negocio sincronizado, borrar afecta a todos sus dispositivos.</p>
+            <h2>⚠️ Zona de peligro<button type="button" class="ayuda-btn" data-ayuda="ay14" aria-label="Ayuda">?</button></h2>
+            <p class="small-text" style="color:#b91c1c; font-weight:800;">Acciones irreversibles: se descarga una copia y se pide confirmar con el nombre del negocio.</p>
+            <p class="small-text ayuda-oculta" id="ay14">Solo el Dueño ve estas acciones. Antes de borrar se descarga una copia de seguridad y se pide escribir el nombre del negocio. En un negocio sincronizado, borrar afecta a todos sus dispositivos.</p>
             <div class="grid-buttons" style="margin-top:1rem;">
                 <button id="eliminarTodosProductos" class="danger">🗑️ Eliminar todos los productos (mantiene historial)</button>
                 <button id="btnReiniciarSistema" class="danger">💣 Eliminar todo (reiniciar el sistema)</button>
@@ -466,7 +485,8 @@
 
 </div>
 
-<div id="loginScreen" class="active"><div id="loginBox"></div><div style="position:fixed; bottom:8px; left:0; right:0; text-align:center; font-size:0.75rem; color:#94a3b8;">Versión 4.1</div></div>
+<div id="ayudaFlotante" role="dialog" aria-live="polite"><button type="button" id="ayudaCerrar" aria-label="Cerrar">✕</button><div id="ayudaTexto"></div></div>
+<div id="loginScreen" class="active"><div id="loginBox"></div><div style="position:fixed; bottom:8px; left:0; right:0; text-align:center; font-size:0.75rem; color:#94a3b8;">Versión 4.2</div></div>
 <div id="printArea"></div>
 
 <div id="modalConfirm" class="modal-overlay">
@@ -508,7 +528,7 @@
 <script>
     // --- DATABASE WRAPPER (IndexedDB, conexión única reutilizada) ---
     const DB_NAME = "VentasMiNegocioDB2";
-    const DB_VERSION = 8;
+    const DB_VERSION = 9;
     let dbConnection = null;
     let dbConnectionPromise = null;
 
@@ -530,7 +550,8 @@
                 if (!db.objectStoreNames.contains("cierresDet")) db.createObjectStore("cierresDet", { keyPath: "id" });
                 if (!db.objectStoreNames.contains("monedas")) db.createObjectStore("monedas", { keyPath: "id" });
                 if (!db.objectStoreNames.contains("conteo")) db.createObjectStore("conteo", { keyPath: "id" });
-                if (!db.objectStoreNames.contains("cobros")) db.createObjectStore("cobros", { keyPath: "id" });   // conteo de billetes: local de cada dispositivo
+                if (!db.objectStoreNames.contains("cobros")) db.createObjectStore("cobros", { keyPath: "id" });
+                if (!db.objectStoreNames.contains("arqueos")) db.createObjectStore("arqueos", { keyPath: "id" });   // conteo de billetes: local de cada dispositivo
             };
             req.onblocked = () => {
                 avisar("Hay otra pestaña abierta con esta misma herramienta y no se puede actualizar la base de datos. Cierra las demás pestañas y recarga esta página.");
@@ -572,7 +593,7 @@
     }
 
     // --- Escritura con registro de cambios para sincronizar ---
-    const SYNC_STORES = ["productos", "movimientos", "ventas", "movDinero", "config", "cierres", "cierresDet", "monedas", "cobros"];
+    const SYNC_STORES = ["productos", "movimientos", "ventas", "movDinero", "config", "cierres", "cierresDet", "monedas", "cobros", "arqueos"];
     const llaveDe = (c, r) => c === "caja" ? String(r.denominacion) : c === "config" ? r.clave : r.id;
     const estable = v => JSON.stringify(v, (k, x) => x && typeof x === "object" && !Array.isArray(x) ? Object.keys(x).sort().reduce((a, kk) => (a[kk] = x[kk], a), {}) : x);
     const firmaDe = (c, r) => { const o = Object.assign({}, r); if (c === "productos") delete o.actual; return estable(o); };   // "actual" se recalcula en cada dispositivo
@@ -695,6 +716,28 @@
         document.getElementById("modalOk").onclick = () => { closeModal(); onOk(); };
     }
 
+    // --- Ayuda flotante ("?") ---
+    function cerrarAyuda() { document.getElementById("ayudaFlotante").classList.remove("active"); }
+    function abrirAyuda(btn) {
+        const caja = document.getElementById("ayudaFlotante"), fuente = document.getElementById(btn.dataset.ayuda);
+        if (!fuente) return;
+        if (caja.classList.contains("active") && caja.dataset.de === btn.dataset.ayuda) { cerrarAyuda(); return; }
+        document.getElementById("ayudaTexto").innerHTML = fuente.innerHTML; caja.dataset.de = btn.dataset.ayuda;
+        caja.style.visibility = "hidden"; caja.classList.add("active");
+        const r = btn.getBoundingClientRect(), ancho = caja.offsetWidth, vw = window.innerWidth;
+        caja.style.left = Math.max(12, Math.min(r.left, vw - ancho - 12)) + "px";
+        const abajo = r.bottom + 8, alto = caja.offsetHeight;
+        caja.style.top = (abajo + alto > window.innerHeight - 8 ? Math.max(8, r.top - alto - 8) : abajo) + "px";
+        caja.style.visibility = "visible";
+    }
+    document.addEventListener("click", e => {
+        const b = e.target.closest(".ayuda-btn");
+        if (b) { abrirAyuda(b); return; }
+        if (!e.target.closest("#ayudaFlotante") || e.target.closest("#ayudaCerrar")) cerrarAyuda();
+    });
+    document.addEventListener("keydown", e => { if (e.key === "Escape") cerrarAyuda(); });
+    window.addEventListener("resize", cerrarAyuda); window.addEventListener("scroll", cerrarAyuda, true);
+
     // --- Cuadros de diálogo propios (reemplazan alert/confirm/prompt del navegador) ---
     let colaDialogos = Promise.resolve();
     function mostrarDialogo(o) {
@@ -772,7 +815,7 @@
         await renderProductos(); await cargarSelectsProductos(); await renderListados(); await actualizarDashboard();
         await renderResumenProductos(); await renderOperacionesRecientesVenta(); await renderOperacionesRecientesMov();
         if (typeof actualizarAvisoCambio === "function") await actualizarAvisoCambio();
-        await renderCierres(); await cargarMonedasEnSelects(); await renderCaja(); await renderMonedas();
+        await renderCierres(); await cargarMonedasEnSelects(); await renderCaja(); await renderMonedas(); await renderArqueosLista(); await actualizarArqueoSistema();
     }
 
     async function guardarProducto(prod) {
@@ -939,7 +982,7 @@
         const opMon = p => MON.map(m => `<option value="${m.codigo}"${m.codigo === p.moneda ? " selected" : ""}>${m.codigo}</option>`).join("");
         cont.innerHTML = pagos.map((p, i) => `<div class="pago-linea" data-i="${i}" style="border:1px solid var(--color-border); border-radius:0.8rem; padding:0.8rem; margin-bottom:0.7rem; background:#fff;">
             <div class="flex-row" style="align-items:flex-end;">
-                <div style="flex:1"><label>Medio</label><select data-f="medio"><option value="efectivo"${p.medio === "efectivo" ? " selected" : ""}>Efectivo</option><option value="transferencia"${p.medio === "transferencia" ? " selected" : ""}>Transferencia</option></select></div>
+                <div style="flex:1"><label>Medio</label><select data-f="medio"><option value="efectivo"${p.medio === "efectivo" ? " selected" : ""}>💵 Efectivo</option><option value="transferencia"${p.medio === "transferencia" ? " selected" : ""}>📲 Transferencia</option></select></div>
                 <div style="flex:1"><label>Moneda</label><select data-f="moneda">${opMon(p)}</select></div>
                 <div style="flex:1.2"><label>Monto recibido</label><input type="number" data-f="monto" step="any" min="0" value="${escapeHtml(String(p.monto))}" placeholder="0.00"></div>
                 <div style="flex:1"><label>Equivale a</label><div data-eq="${i}" style="font-weight:800; padding:0.7rem 0;"></div></div>
@@ -1590,10 +1633,17 @@
 
     // --- CAJA: efectivo por moneda y conteo de billetes (el conteo es local de cada dispositivo) ---
     function denomsDe(m) { return (m.denominaciones && m.denominaciones.length) ? m.denominaciones : (DENOMS_DEFECTO[m.codigo] || [100, 50, 20, 10, 5, 1]); }
+    // La lista de billetes de Configuración es la oficial: todos los dispositivos cuentan con ella.
     async function asegurarConteo(mons) {
-        let todas = await getAll("conteo"); const nuevas = [];
-        for (const m of mons) if (!todas.some(r => r.moneda === m.codigo)) denomsDe(m).forEach(d => nuevas.push({ id: `${m.codigo}|${d}`, moneda: m.codigo, denominacion: d, cantidad: 0 }));
-        if (nuevas.length) { todas = [...todas, ...nuevas]; await saveAllRaw("conteo", todas); }
+        let todas = await getAll("conteo"), cambio = false;
+        for (const m of mons) {
+            const oficiales = denomsDe(m);
+            oficiales.forEach(d => { if (!todas.some(r => r.id === `${m.codigo}|${d}`)) { todas.push({ id: `${m.codigo}|${d}`, moneda: m.codigo, denominacion: d, cantidad: 0 }); cambio = true; } });
+            const antes = todas.length;
+            todas = todas.filter(r => r.moneda !== m.codigo || oficiales.includes(r.denominacion) || r.cantidad > 0);
+            if (todas.length !== antes) cambio = true;
+        }
+        if (cambio) await saveAllRaw("conteo", todas);
         return todas;
     }
     async function renderCaja() {
@@ -1603,14 +1653,14 @@
         sel.innerHTML = mons.map(m => `<option value="${m.codigo}"${m.codigo === actual ? " selected" : ""}>${m.codigo}</option>`).join("");
         const cod = sel.value || "CUP", todas = await asegurarConteo(mons);
         const rows = todas.filter(r => r.moneda === cod).sort((a, b) => b.denominacion - a.denominacion);
-        document.getElementById("cajaConteoBody").innerHTML = rows.map(r => `<tr><td>${fmtCod(r.denominacion, cod)}</td><td><input type="number" min="0" step="1" value="${r.cantidad}" style="width:100px" onchange="setCajaCantidad('${r.id}', this.value)"></td><td>${fmtCod(r.cantidad * r.denominacion, cod)}</td><td><button class="small-btn danger" onclick="quitarDenominacion('${r.id}')">🗑️</button></td></tr>`).join("");
+        document.getElementById("cajaConteoBody").innerHTML = rows.map(r => `<tr><td>${fmtCod(r.denominacion, cod)}</td><td><input type="number" min="0" step="1" value="${r.cantidad}" style="width:100px" onchange="setCajaCantidad('${r.id}', this.value)"></td><td>${fmtCod(r.cantidad * r.denominacion, cod)}</td></tr>`).join("");
         const contado = c => round2(todas.filter(r => r.moneda === c).reduce((t, r) => t + r.cantidad * r.denominacion, 0));
         document.getElementById("cajaTotalContado").innerText = fmtCod(contado(cod), cod);
         document.getElementById("btnUsarComoDineroRecibido").style.display = "";
         const res = await resumenEfectivo(), estado = e => { const c = contado(e.codigo), dif = round2(c - e.final); return c === 0 && e.final !== 0 ? "Sin contar" : Math.abs(dif) < 0.005 ? "✅ Cuadra" : dif > 0 ? `Sobran ${fmtCod(dif, e.codigo)}` : `Faltan ${fmtCod(-dif, e.codigo)}`; };
         const e0 = res.find(e => e.codigo === cod);
         document.getElementById("cajaDeberia").innerText = e0 ? `Según el sistema debería haber ${fmtCod(e0.final, cod)} · ${estado(e0)}` : "";
-        document.getElementById("cajaResumen").innerHTML = res.map(e => `<div class="info-card"><div class="info-label">🧮 ${e.codigo}</div><span>${fmtCod(e.final, e.codigo)}</span><div class="small-text">Contado: ${fmtCod(contado(e.codigo), e.codigo)}<br><b>${estado(e)}</b></div></div>`).join("") + resumenTransferencias(await getAll("cobros")).map(t => `<div class="info-card"><div class="info-label">🔁 Transferencias ${t.moneda}</div><span>${fmtCod(t.total, t.moneda)}</span><div class="small-text">${t.n} transferencia(s) · no entra a caja</div></div>`).join("");
+        document.getElementById("cajaResumen").innerHTML = res.map(e => `<div class="info-card"><div class="info-label">🧮 ${e.codigo}</div><span>${fmtCod(e.final, e.codigo)}</span><div class="small-text">Contado: ${fmtCod(contado(e.codigo), e.codigo)}<br><b>${estado(e)}</b></div></div>`).join("") + resumenTransferencias(await getAll("cobros")).map(t => `<div class="info-card"><div class="info-label">📲 Transferencias ${t.moneda}</div><span>${fmtCod(t.total, t.moneda)}</span><div class="small-text">${t.n} transferencia(s) · no entra a caja</div></div>`).join("");
     }
     async function cargarMonedasEnSelects() {
         const sel = document.getElementById("movDineroMoneda"); if (!sel) return;
@@ -1625,7 +1675,6 @@
         if (row) row.cantidad = parseFloat(val) || 0;
         await saveAllRaw("conteo", rows); await renderCaja();
     };
-    window.quitarDenominacion = async (id) => { await saveAllRaw("conteo", (await getAll("conteo")).filter(r => r.id !== id)); await renderCaja(); };
 
     // --- MONEDAS Y TASAS (Configuración) ---
     async function renderMonedas() {
@@ -1761,7 +1810,9 @@
         document.getElementById("efectivoCaja").innerText = fmtMoney(efCup ? efCup.final : 0);
         document.getElementById("efectivoOtras").innerText = resEf.filter(e => e.codigo !== "CUP").map(e => fmtCod(e.final, e.codigo)).join("  ·  ");
         document.getElementById("avisoTasasPanel").innerText = await textoAvisoTasas();
-        document.getElementById("avisoTransf").innerText = resumenTransferencias(await getAll("cobros")).map(t => `🔁 Transferencias ${fmtCod(t.total, t.moneda)} (${t.n})`).join("  ·  ");
+        const arqDif = (await getAll("arqueos")).filter(a => a.conDiferencia).sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora));
+        document.getElementById("avisoArqueos").innerHTML = arqDif.map(a => `⚠️ Cierre con diferencia de ${escapeHtml(a.usuario || "")} (${a.hora.slice(0, 5)}): ${resultadoArqueoTexto(a).replace("⚠️ ", "")}${a.nota ? ` — “${escapeHtml(a.nota)}”` : ""}`).join("<br>");
+        document.getElementById("avisoTransf").innerText = resumenTransferencias(await getAll("cobros")).map(t => `📲 Transferencias ${fmtCod(t.total, t.moneda)} (${t.n})`).join("  ·  ");
         const sinFondos = new Set(vents.filter(v => (Number(v.cambioSinFondos) || 0) > 0).map(v => v.ventaId));
         document.getElementById("avisoCambioSinFondos").innerText = sinFondos.size ? `⚠️ ${sinFondos.size} venta(s) se registraron sin efectivo suficiente en caja para el cambio.` : "";
     }
@@ -1785,7 +1836,7 @@
     }
     async function detalleEnPartes(cid) {
         try {
-            const z = await comprimir(JSON.stringify({ v: await getAll("ventas"), m: await getAll("movimientos"), d: await getAll("movDinero"), c: await getAll("cobros") })), partes = [];
+            const z = await comprimir(JSON.stringify({ v: await getAll("ventas"), m: await getAll("movimientos"), d: await getAll("movDinero"), c: await getAll("cobros"), a: await getAll("arqueos") })), partes = [];
             for (let i = 0, n = 0; i < z.length; i += 150000, n++) partes.push({ id: `${cid}-${n}`, cierreId: cid, n, datos: z.slice(i, i + 150000) });
             return partes;
         } catch (e) { return []; }
@@ -1814,23 +1865,24 @@
     }
     function tablaTransferenciasCierre(c) {
         let arr = []; try { arr = JSON.parse(c.transferencias || "[]"); } catch (e) {}
-        return arr.length ? `<p class="small-text"><b>🔁 Transferencias (no entran a caja):</b> ${arr.map(t => `${fmtCod(t.total, t.moneda)} (${t.n})`).join(" · ")}</p>` : "";
+        return arr.length ? `<p class="small-text"><b>📲 Transferencias (no entran a caja):</b> ${arr.map(t => `${fmtCod(t.total, t.moneda)} (${t.n})`).join(" · ")}</p>` : "";
     }
-    function tablasDetalle(grupos, movs, ipv, transf) {
+    function tablasDetalle(grupos, movs, ipv, transf, arqs) {
         return `<h3>🛒 Ventas (${grupos.length})</h3><div class="detalle-scroll"><table><thead><tr><th>Fecha</th><th>Hora</th><th>Cliente</th><th>Productos</th><th>Importe</th><th>Pago</th><th>Vuelto</th><th>Usuario</th></tr></thead><tbody>${grupos.map(ventaRowHTML).join("") || '<tr><td colspan="8">Sin ventas</td></tr>'}</tbody></table></div>`
-            + `<h3>🔁 Transferencias (${(transf || []).length})</h3><div class="detalle-scroll"><table><thead><tr><th>Fecha</th><th>Hora</th><th>Monto</th><th>Nro Cliente</th><th>Nro Transacción</th><th>Usuario</th></tr></thead><tbody>${(transf || []).map(filaTransferenciaHTML).join("") || '<tr><td colspan="6">Sin transferencias</td></tr>'}</tbody></table></div>`
+            + `<h3>📲 Transferencias (${(transf || []).length})</h3><div class="detalle-scroll"><table><thead><tr><th>Fecha</th><th>Hora</th><th>Monto</th><th>Nro Cliente</th><th>Nro Transacción</th><th>Usuario</th></tr></thead><tbody>${(transf || []).map(filaTransferenciaHTML).join("") || '<tr><td colspan="6">Sin transferencias</td></tr>'}</tbody></table></div>`
+            + ((arqs || []).length ? `<h3>🧾 Cierres del vendedor (${arqs.length})</h3><table><thead><tr><th>Hora</th><th>Usuario</th><th>Resultado</th><th>Explicación</th></tr></thead><tbody>${arqs.map(a => `<tr><td>${a.hora}</td><td>${escapeHtml(a.usuario || "")}</td><td>${resultadoArqueoTexto(a)}</td><td>${escapeHtml(a.nota || "")}</td></tr>`).join("")}</tbody></table>` : "")
             + `<h3>🔁 Movimientos (${movs.length})</h3><div class="detalle-scroll"><table><thead><tr><th>Fecha</th><th>Hora</th><th>Categoría</th><th>Detalle</th><th>Tipo</th><th>Cantidad</th><th>Usuario</th><th>Observaciones / Concepto</th></tr></thead><tbody>${movs.map(movRowHTML).join("") || '<tr><td colspan="8">Sin movimientos</td></tr>'}</tbody></table></div>`
             + `<h3>📦 IPV</h3><table><thead><tr><th>Producto</th><th>Unid</th><th>Ini</th><th>Mov(Neto)</th><th>Ven(Tot)</th><th>Importe</th><th>Actual</th></tr></thead><tbody>${ipv.map(ipvRowHTML).join("") || '<tr><td colspan="7">Sin datos</td></tr>'}</tbody></table>`;
     }
     async function armarDetalle(c) {
         let ipv = []; try { ipv = JSON.parse(c.detalle || "[]"); } catch (e) {}
         const d = c.tieneDetalle ? await cargarDetalleCierre(c.id) : null;
-        return { ipv, d, grupos: d ? await getVentasGrupos(d.v, d.c || []) : [], movs: d ? await getMovimientosCombinados(d.m, d.d) : [], transf: d ? getTransferencias(d.c || []) : [] };
+        return { ipv, d, grupos: d ? await getVentasGrupos(d.v, d.c || []) : [], movs: d ? await getMovimientosCombinados(d.m, d.d) : [], transf: d ? getTransferencias(d.c || []) : [], arq: d ? (d.a || []) : [] };
     }
     window.verCierre = async (id) => {
         const c = (await getAll("cierres")).find(x => x.id === id), cont = document.getElementById("detalleCierre"); if (!c) return;
         const x = await armarDetalle(c);
-        cont.innerHTML = `<div class="card"><div class="flex-row"><h3>📅 Cierre del ${c.fecha} ${c.hora} · ${escapeHtml(c.usuario || "")}</h3><button type="button" class="small-btn secondary" onclick="document.getElementById('detalleCierre').innerHTML=''">✖ Cerrar</button></div><p class="small-text">Ventas: ${c.ventas} · Importe: ${fmtMoney(c.importe)} · Efectivo inicial: ${fmtMoney(c.efectivoInicial)} · Entradas: ${fmtMoney(c.entradas)} · Salidas: ${fmtMoney(c.salidas)} · Efectivo final: ${fmtMoney(c.efectivoFinal)}${c.anuladas ? ` · Anuladas: ${c.anuladas}` : ""}</p>${tablaEfectivoMonedas(c)}${x.d ? tablasDetalle(x.grupos, x.movs, x.ipv, x.transf) : '<p class="small-text">El detalle de este cierre ya no está disponible.</p>'}<div class="grid-buttons"><button type="button" class="secondary" onclick="imprimirCierre('${c.id}')">🖨️ Imprimir cierre</button></div></div>`;
+        cont.innerHTML = `<div class="card"><div class="flex-row"><h3>📅 Cierre del ${c.fecha} ${c.hora} · ${escapeHtml(c.usuario || "")}</h3><button type="button" class="small-btn secondary" onclick="document.getElementById('detalleCierre').innerHTML=''">✖ Cerrar</button></div><p class="small-text">Ventas: ${c.ventas} · Importe: ${fmtMoney(c.importe)} · Efectivo inicial: ${fmtMoney(c.efectivoInicial)} · Entradas: ${fmtMoney(c.entradas)} · Salidas: ${fmtMoney(c.salidas)} · Efectivo final: ${fmtMoney(c.efectivoFinal)}${c.anuladas ? ` · Anuladas: ${c.anuladas}` : ""}</p>${tablaEfectivoMonedas(c)}${x.d ? tablasDetalle(x.grupos, x.movs, x.ipv, x.transf, x.arq) : '<p class="small-text">El detalle de este cierre ya no está disponible.</p>'}<div class="grid-buttons"><button type="button" class="secondary" onclick="imprimirCierre('${c.id}')">🖨️ Imprimir cierre</button></div></div>`;
         cont.scrollIntoView && cont.scrollIntoView({ behavior: "smooth", block: "start" });
     };
 
@@ -1843,7 +1895,7 @@
             anuladas: new Set(vents.filter(v => v.anulado).map(v => v.ventaId)).size + movs.filter(m => m.anulado).length + movsD.filter(m => m.anulado).length,
             entradas: mdA.filter(m => monedaDe(m) === "CUP" && m.tipo === "entrada").reduce((a, m) => a + m.cantidad, 0),
             salidas: mdA.filter(m => monedaDe(m) === "CUP" && m.tipo === "salida").reduce((a, m) => a + m.cantidad, 0),
-            efectivoInicial: await getConfig("efectivoInicial", 0), efectivoFinal: await getEfectivoEnCaja(), efectivoMonedas: await resumenEfectivo(), transferencias: resumenTransferencias(await getAll("cobros")),
+            efectivoInicial: await getConfig("efectivoInicial", 0), efectivoFinal: await getEfectivoEnCaja(), efectivoMonedas: await resumenEfectivo(), arqueos: (await getAll("arqueos")).length, arqueosDif: (await getAll("arqueos")).filter(a => a.conDiferencia).length, transferencias: resumenTransferencias(await getAll("cobros")),
             sinFondos: new Set(vA.filter(v => (Number(v.cambioSinFondos) || 0) > 0).map(v => v.ventaId)).size,
             detalle: JSON.stringify(await getIPVRows())
         };
@@ -1860,7 +1912,7 @@
             try { await exportBackupCompletoCSV("Cierre"); } catch (e) {}
             await podarDetalles(fecha, previas);
             const prods = await getAll("productos"); prods.forEach(p => p.inicial = p.actual);
-            await saveAll("productos", prods); await saveAll("movimientos", []); await saveAll("ventas", []); await saveAll("movDinero", []); await saveAll("cobros", []);
+            await saveAll("productos", prods); await saveAll("movimientos", []); await saveAll("ventas", []); await saveAll("movDinero", []); await saveAll("cobros", []); await saveAll("arqueos", []);
             carrito = [];
             await saveAllRaw("conteo", (await getAll("conteo")).map(x => ({ ...x, cantidad: 0 })));
             for (const e of r.efectivoMonedas) await setConfig(claveInicial(e.codigo), e.final);   // lo que queda en caja pasa a la nueva jornada
@@ -1896,8 +1948,141 @@
         const c = (await getAll("cierres")).find(x => x.id === id); if (!c) return;
         const x = await armarDetalle(c);
         const cab = `<h2>Cierre de jornada</h2><p class="print-meta">Cerrado el ${c.fecha} ${c.hora} por ${escapeHtml(c.usuario || "")}</p><p class="print-total">Ventas: ${c.ventas} · Importe vendido: ${fmtMoney(c.importe)} · Efectivo inicial: ${fmtMoney(c.efectivoInicial)} · Entradas: ${fmtMoney(c.entradas)} · Salidas: ${fmtMoney(c.salidas)} · Efectivo final: ${fmtMoney(c.efectivoFinal)}${c.anuladas ? ` · Anuladas: ${c.anuladas}` : ""}</p>`;
-        imprimirConTitulo("Cierre_" + c.fecha, cab + tablaEfectivoMonedas(c) + (x.d ? tablasDetalle(x.grupos, x.movs, x.ipv, x.transf) : `<table><thead><tr><th>Producto</th><th>Unid</th><th>Ini</th><th>Mov(Neto)</th><th>Ven(Tot)</th><th>Importe</th><th>Actual</th></tr></thead><tbody>${x.ipv.map(ipvRowHTML).join("")}</tbody></table>`));
+        imprimirConTitulo("Cierre_" + c.fecha, cab + tablaEfectivoMonedas(c) + (x.d ? tablasDetalle(x.grupos, x.movs, x.ipv, x.transf, x.arq) : `<table><thead><tr><th>Producto</th><th>Unid</th><th>Ini</th><th>Mov(Neto)</th><th>Ven(Tot)</th><th>Importe</th><th>Actual</th></tr></thead><tbody>${x.ipv.map(ipvRowHTML).join("")}</tbody></table>`));
     };
+
+    // --- LIBRO DE CAJA POR MONEDA (movimientos y totales) ---
+    async function libroMoneda(cod, md, vs, cb) {
+        const rows = [], conCobro = new Set(cb.map(c => c.ventaId));
+        activos(cb).forEach(c => {
+            const origen = [...new Set((c.pagos || []).filter(p => p.medio === "efectivo").map(p => p.moneda))];
+            (c.pagos || []).filter(p => p.medio === "efectivo" && p.moneda === cod).forEach(p => rows.push({ fecha: c.fecha, hora: c.hora, tipo: "Cobro", detalle: "Cobro de venta" + (cod !== "CUP" ? ` (= ${fmtMoney(p.equivalente)})` : ""), cantidad: p.monto, usuario: c.usuario }));
+            (c.vueltos || []).filter(v => v.moneda === cod).forEach(v => { const o = origen.filter(m => m !== cod); rows.push({ fecha: c.fecha, hora: c.hora, tipo: "Vuelto", detalle: o.length ? "Vuelto " + o.join(" + ") : "Vuelto", cantidad: -v.monto, usuario: c.usuario }); });
+        });
+        if (cod === "CUP") { const g = {}; vs.filter(v => !conCobro.has(v.ventaId)).forEach(v => { const x = g[v.ventaId] || (g[v.ventaId] = { fecha: v.fecha, hora: v.hora, tipo: "Cobro", detalle: "Venta (sin detalle de pago)", cantidad: 0, usuario: v.usuario }); x.cantidad += v.importe; }); Object.values(g).forEach(x => rows.push(x)); }
+        md.filter(m => monedaDe(m) === cod).forEach(m => rows.push({ fecha: m.fecha, hora: m.hora, tipo: m.tipo === "entrada" ? "Entrada" : "Salida", detalle: m.concepto || "", cantidad: m.tipo === "entrada" ? m.cantidad : -m.cantidad, usuario: m.usuario }));
+        rows.sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora));
+        const inicial = await getConfig(claveInicial(cod), 0), suma = f => round2(rows.filter(f).reduce((a, r) => a + Math.abs(r.cantidad), 0));
+        return { rows, inicial, cobros: suma(r => r.tipo === "Cobro"), vueltos: suma(r => r.tipo === "Vuelto"), entradas: suma(r => r.tipo === "Entrada"), salidas: suma(r => r.tipo === "Salida"), saldo: round2(inicial + rows.reduce((a, r) => a + r.cantidad, 0)) };
+    }
+    async function datosCaja() {
+        const mons = await getMonedas(true), md = activos(await getAll("movDinero")), vs = activos(await getAll("ventas")), cb = await getAll("cobros"), libros = [];
+        for (const m of mons) libros.push({ codigo: m.codigo, tasa: m.tasa, ...(await libroMoneda(m.codigo, md, vs, cb)) });
+        return { libros, transferencias: getTransferencias(activos(cb)), totalesTransf: resumenTransferencias(cb) };
+    }
+    function htmlLibro(l) {
+        const filas = l.rows.map(r => `<tr><td>${r.fecha.slice(5)} ${r.hora.slice(0, 5)}</td><td>${r.tipo}</td><td>${escapeHtml(r.detalle)}</td><td>${r.cantidad < 0 ? "−" : ""}${fmtCod(Math.abs(r.cantidad), l.codigo)}</td><td>${escapeHtml(r.usuario || "")}</td></tr>`).join("") || '<tr><td colspan="5">Sin movimientos</td></tr>';
+        return `<h3>💵 ${l.codigo} (efectivo)${l.codigo !== "CUP" && l.tasa ? ` · tasa ${l.tasa}` : ""}</h3><table><thead><tr><th>Fecha y hora</th><th>Tipo</th><th>Detalle</th><th>Cantidad</th><th>Usuario</th></tr></thead><tbody>${filas}</tbody></table><p class="print-total">Inicial ${fmtCod(l.inicial, l.codigo)} · Cobros ${fmtCod(l.cobros, l.codigo)} · Vueltos ${fmtCod(l.vueltos, l.codigo)} · Entradas ${fmtCod(l.entradas, l.codigo)} · Salidas ${fmtCod(l.salidas, l.codigo)} · <u>Saldo según el sistema ${fmtCod(l.saldo, l.codigo)}</u></p>`;
+    }
+    function htmlTransferencias(d) {
+        const filas = (d.transferencias || []).map(t => `<tr><td>${t.fecha.slice(5)} ${t.hora.slice(0, 5)}</td><td>${fmtMon(t.monto, t.moneda)}${t.moneda !== "CUP" ? ` (= ${fmtMoney(t.equivalente)})` : ""}</td><td>${escapeHtml(t.nroCliente || "")}</td><td>${escapeHtml(t.nroTransaccion || "")}${t.repetida ? " ⚠️" : ""}</td><td>${escapeHtml(t.usuario || "")}</td></tr>`).join("") || '<tr><td colspan="5">Sin transferencias</td></tr>';
+        const tot = (d.totalesTransf || []).map(t => `${fmtCod(t.total, t.moneda)} (${t.n})`).join(" · ") || "—";
+        return `<h3>📲 Transferencias (no entran a caja)</h3><table><thead><tr><th>Fecha y hora</th><th>Monto</th><th>Nro Cliente</th><th>Nro Transacción</th><th>Usuario</th></tr></thead><tbody>${filas}</tbody></table><p class="print-total">Total transferencias: ${tot}</p>`;
+    }
+    // Orden: CUP, Transferencias, y luego las demás monedas
+    function htmlCajaPorMonedas(d) {
+        const cup = d.libros.find(l => l.codigo === "CUP");
+        return (cup ? htmlLibro(cup) : "") + htmlTransferencias(d) + d.libros.filter(l => l.codigo !== "CUP").map(htmlLibro).join("");
+    }
+    async function imprimirCajaMonedas() {
+        imprimirConTitulo("Caja_por_monedas", `<h2>Caja por monedas</h2><p class="print-meta">Generado: ${fechaHoraTexto()}</p>` + htmlCajaPorMonedas(await datosCaja()));
+    }
+
+    // --- CIERRE DEL VENDEDOR (arqueo de caja) ---
+    let arq = LS.get("ventas_arqueo", { activo: false, conteos: {}, nota: "" }), arqSistema = {};
+    const guardarBorradorArqueo = () => LS.set("ventas_arqueo", arq);
+    const contadoArq = m => round2(denomsDe(m).reduce((a, d) => a + d * (parseFloat(arq.conteos[`${m.codigo}|${d}`]) || 0), 0));
+    async function renderArqueo() {
+        const ini = document.getElementById("arqueoInicio"), form = document.getElementById("arqueoForm"); if (!form) return;
+        ini.style.display = arq.activo ? "none" : ""; form.style.display = arq.activo ? "" : "none";
+        if (!arq.activo) return;
+        const mons = await getMonedas(true);
+        arqSistema = Object.fromEntries((await resumenEfectivo()).map(e => [e.codigo, e.final]));
+        form.innerHTML = `<p class="small-text">Cuenta los billetes de cada moneda. El sistema compara con lo que debería haber.</p>` + mons.map(m => `<div style="margin-top:1rem;"><h3>🧾 ${m.codigo}</h3><table><thead><tr><th>Billete</th><th>Cantidad</th><th>Subtotal</th></tr></thead><tbody>${denomsDe(m).map(d => `<tr><td>${fmtCod(d, m.codigo)}</td><td><input type="number" min="0" step="1" style="width:100px" data-arq="${m.codigo}|${d}" value="${arq.conteos[`${m.codigo}|${d}`] || ""}"></td><td data-sub="${m.codigo}|${d}"></td></tr>`).join("")}</tbody></table><p class="small-text" data-res="${m.codigo}" style="font-weight:800; margin-top:0.5rem;"></p></div>`).join("")
+            + `<div id="arqueoNotaBox" style="display:none; margin-top:1rem;"><label>Explicación de la diferencia* (obligatoria)</label><textarea id="arqueoNota" rows="3" placeholder="Ej: faltan 100 CUP por un vuelto mal dado">${escapeHtml(arq.nota || "")}</textarea></div>`
+            + `<div class="grid-buttons" style="margin-top:1.2rem;"><button type="button" id="btnGuardarArqueo" class="success">✅ Guardar cierre</button><button type="button" id="btnCancelarArqueo" class="secondary">❌ Cancelar</button></div>`;
+        actualizarResultadosArqueo();
+    }
+    async function actualizarArqueoSistema() {
+        if (!arq.activo) return;
+        arqSistema = Object.fromEntries((await resumenEfectivo()).map(e => [e.codigo, e.final]));
+        actualizarResultadosArqueo();
+    }
+    function actualizarResultadosArqueo() {
+        let hayDif = false;
+        MON.forEach(m => {
+            denomsDe(m).forEach(d => { const el = document.querySelector(`[data-sub="${m.codigo}|${d}"]`); if (el) el.innerText = fmtCod(d * (parseFloat(arq.conteos[`${m.codigo}|${d}`]) || 0), m.codigo); });
+            const c = contadoArq(m), sis = round2(arqSistema[m.codigo] || 0), dif = round2(c - sis), el = document.querySelector(`[data-res="${m.codigo}"]`);
+            if (Math.abs(dif) >= 0.005) hayDif = true;
+            if (el) { el.innerText = `Según el sistema: ${fmtCod(sis, m.codigo)} · Contado: ${fmtCod(c, m.codigo)} · ${Math.abs(dif) < 0.005 ? "✅ Cuadra" : dif > 0 ? "⚠️ Sobran " + fmtCod(dif, m.codigo) : "⚠️ Faltan " + fmtCod(-dif, m.codigo)}`; el.style.color = Math.abs(dif) < 0.005 ? "#15803d" : "#b91c1c"; }
+        });
+        const box = document.getElementById("arqueoNotaBox"); if (box) box.style.display = hayDif ? "" : "none";
+    }
+    async function snapshotArqueo() {
+        const d = await datosCaja(), ipv = await getIPVRows(), vs = activos(await getAll("ventas")), porUsuario = {};
+        const ids = new Map(); vs.forEach(v => { const u = v.usuario || "—", x = porUsuario[u] || (porUsuario[u] = { ventas: 0, importe: 0 }); if (!ids.has(v.ventaId + "|" + u)) { ids.set(v.ventaId + "|" + u, 1); x.ventas++; } x.importe = round2(x.importe + v.importe); });
+        let txt = JSON.stringify({ libros: d.libros, transferencias: d.transferencias, totalesTransf: d.totalesTransf, ipv, ventas: new Set(vs.map(v => v.ventaId)).size, importe: round2(vs.reduce((a, v) => a + v.importe, 0)), porUsuario });
+        if (txt.length > 150000) txt = JSON.stringify({ libros: d.libros.map(l => ({ ...l, rows: [] })), transferencias: [], totalesTransf: d.totalesTransf, ipv, ventas: 0, importe: 0, porUsuario });
+        return txt;
+    }
+    async function guardarArqueo() {
+        const mons = await getMonedas(true), res = await resumenEfectivo();
+        const monedas = mons.map(m => {
+            const billetes = denomsDe(m).map(d => ({ den: d, cant: parseFloat(arq.conteos[`${m.codigo}|${d}`]) || 0 })).filter(b => b.cant > 0), contado = round2(billetes.reduce((a, b) => a + b.den * b.cant, 0)), sistema = (res.find(e => e.codigo === m.codigo) || { final: 0 }).final;
+            return { codigo: m.codigo, tasa: m.tasa, sistema, contado, diferencia: round2(contado - sistema), billetes };
+        });
+        const conDif = monedas.some(x => Math.abs(x.diferencia) >= 0.005), nota = (document.getElementById("arqueoNota") ? document.getElementById("arqueoNota").value : arq.nota || "").trim();
+        if (conDif && nota.length < 5) { avisar("Hay diferencia en la caja. Escribe la explicación (al menos 5 letras) para guardar el cierre."); return; }
+        const { fecha, hora } = fechaHoraActual(), id = idUnico();
+        await saveAll("arqueos", [...(await getAll("arqueos")), { id, fecha, hora, conDiferencia: conDif, nota: conDif ? nota : "", monedas, resumen: await snapshotArqueo(), ...quien() }]);
+        arq = { activo: false, conteos: {}, nota: "" }; guardarBorradorArqueo();
+        await renderArqueo(); await updateAllViews();
+        if (conDif) avisar("Cierre guardado con diferencia. El Jefe y el Dueño lo verán marcado, con tu explicación.", "Cierre con diferencia");
+        else if (await confirmar("Cierre guardado: la caja cuadra en todas las monedas.\n\n¿Quieres imprimir el documento del cierre?", { titulo: "Cierre sin diferencias", ok: "Imprimir", cancel: "Ahora no" })) imprimirArqueo(id);
+    }
+    function resultadoArqueoTexto(a) {
+        if (!a.conDiferencia) return "✅ Cuadra";
+        return "⚠️ " + (a.monedas || []).filter(m => Math.abs(m.diferencia) >= 0.005).map(m => `${m.codigo} ${m.diferencia > 0 ? "+" : "−"}${Math.abs(m.diferencia).toFixed(2)}`).join(" · ");
+    }
+    function htmlArqueo(a) {
+        let r = {}; try { r = JSON.parse(a.resumen || "{}"); } catch (e) {}
+        const ms = a.monedas || [];
+        let h = `<h2>Cierre del vendedor</h2><p class="print-meta">${a.fecha} ${a.hora} · ${escapeHtml(a.usuario || "")}</p><p class="print-total">${a.conDiferencia ? "⚠️ CIERRE CON DIFERENCIA" : "✅ Sin diferencias"}</p>`;
+        h += `<h3>💵 Efectivo por moneda</h3><table><thead><tr><th>Moneda</th><th>Según el sistema</th><th>Contado</th><th>Diferencia</th></tr></thead><tbody>${ms.map(m => `<tr><td>${m.codigo}</td><td>${fmtCod(m.sistema, m.codigo)}</td><td>${fmtCod(m.contado, m.codigo)}</td><td>${Math.abs(m.diferencia) < 0.005 ? "✅ 0" : (m.diferencia > 0 ? "+" : "−") + fmtCod(Math.abs(m.diferencia), m.codigo)}</td></tr>`).join("")}</tbody></table>`;
+        if (a.nota) h += `<p><b>Explicación del vendedor:</b> ${escapeHtml(a.nota)}</p>`;
+        h += ms.filter(m => (m.billetes || []).length).map(m => `<h3>🧾 Billetes contados en ${m.codigo}</h3><table><thead><tr><th>Billete</th><th>Cantidad</th><th>Subtotal</th></tr></thead><tbody>${m.billetes.map(b => `<tr><td>${fmtCod(b.den, m.codigo)}</td><td>${b.cant}</td><td>${fmtCod(b.den * b.cant, m.codigo)}</td></tr>`).join("")}</tbody></table>`).join("");
+        if (r.libros) {
+            h += `<h3>🛒 Ventas de la jornada</h3><p class="print-total">${r.ventas || 0} ventas por ${fmtMoney(r.importe || 0)}${Object.keys(r.porUsuario || {}).length ? " · " + Object.entries(r.porUsuario).map(([u, x]) => `${escapeHtml(u)}: ${x.ventas} (${fmtMoney(x.importe)})`).join(" · ") : ""}</p>`;
+            h += htmlCajaPorMonedas({ libros: r.libros, transferencias: r.transferencias, totalesTransf: r.totalesTransf });
+            if ((r.ipv || []).length) h += `<h3>📦 IPV</h3><table><thead><tr><th>Producto</th><th>Unid</th><th>Ini</th><th>Mov(Neto)</th><th>Ven(Tot)</th><th>Importe</th><th>Actual</th></tr></thead><tbody>${r.ipv.map(ipvRowHTML).join("")}</tbody></table>`;
+        }
+        return h;
+    }
+    async function imprimirArqueo(id) {
+        const a = (await getAll("arqueos")).find(x => x.id === id); if (!a) return;
+        if (a.conDiferencia && !["dueno", "jefe"].includes(sesion.rol)) { avisar("Este cierre tiene diferencia: solo el Jefe o el Dueño puede imprimirlo.", "No disponible"); return; }
+        imprimirConTitulo("Cierre_vendedor_" + a.fecha, htmlArqueo(a));
+    }
+    window.imprimirArqueo = imprimirArqueo;
+    async function renderArqueosLista() {
+        const el = document.getElementById("arqueosList"); if (!el) return;
+        const rows = (await getAll("arqueos")).sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora));
+        el.innerHTML = rows.map(a => `<tr${a.conDiferencia ? ' style="background:#fef2f2;"' : ""}><td>${a.fecha}<br>${a.hora}</td><td>${escapeHtml(a.usuario || "")}</td><td>${resultadoArqueoTexto(a)}</td><td>${escapeHtml(a.nota || "")}</td><td><button type="button" class="small-btn secondary" title="Imprimir" onclick="imprimirArqueo('${a.id}')">🖨️</button></td></tr>`).join("") || '<tr><td colspan="5">Sin cierres del vendedor</td></tr>';
+    }
+    function iniciarEventosArqueo() {
+        document.getElementById("btnIniciarArqueo").addEventListener("click", () => { arq = { activo: true, conteos: {}, nota: "" }; guardarBorradorArqueo(); renderArqueo(); });
+        const f = document.getElementById("arqueoForm");
+        f.addEventListener("input", e => {
+            if (e.target.dataset.arq) arq.conteos[e.target.dataset.arq] = e.target.value;
+            else if (e.target.id === "arqueoNota") arq.nota = e.target.value;
+            guardarBorradorArqueo(); actualizarResultadosArqueo();
+        });
+        f.addEventListener("click", e => {
+            if (e.target.id === "btnGuardarArqueo") guardarArqueo();
+            else if (e.target.id === "btnCancelarArqueo") showConfirmModal("Cancelar cierre", "¿Descartar el conteo del cierre del vendedor?", () => { arq = { activo: false, conteos: {}, nota: "" }; guardarBorradorArqueo(); renderArqueo(); });
+        });
+        document.getElementById("btnImprimirCajaMonedas").addEventListener("click", imprimirCajaMonedas);
+    }
 
     // --- IMPRESIÓN (con fecha/hora y nombre de archivo sugerido) ---
     function imprimirConTitulo(prefijoArchivo, htmlContenido) {
@@ -1977,10 +2162,11 @@
         csv += "## MOVIMIENTOS\n" + toCSV(m, ['id', 'productoId', 'productoNombre', 'unidad', 'precio', 'tipo', 'cantidad', 'valorAntes', 'valorDespues', 'observaciones', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo', 'concepto']) + "\n\n";
         csv += "## VENTAS\n" + toCSV(v, ['id', 'ventaId', 'cliente', 'productoId', 'productoNombre', 'unidad', 'cantidadVendida', 'precio', 'importe', 'valorAntes', 'valorDespues', 'dineroRecibido', 'cambio', 'observaciones', 'fecha', 'hora', 'cambioSinFondos', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']) + "\n\n";
         csv += "## MOVIMIENTOS_DINERO\n" + toCSV(md, ['id', 'tipo', 'cantidad', 'concepto', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo', 'moneda']) + "\n\n";
+        csv += "## ARQUEOS\n" + toCSV((await getAll("arqueos")).map(x => ({ ...x, monedas: JSON.stringify(x.monedas || []) })), ['id', 'fecha', 'hora', 'usuario', 'conDiferencia', 'nota', 'monedas', 'resumen']) + "\n\n";
         csv += "## COBROS\n" + toCSV((await getAll("cobros")).map(x => ({ ...x, pagos: JSON.stringify(x.pagos || []), vueltos: JSON.stringify(x.vueltos || []), sinFondos: JSON.stringify(x.sinFondos || []) })), ['id', 'ventaId', 'total', 'pagos', 'vueltos', 'sinFondos', 'repetida', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']) + "\n\n";
         csv += "## MONEDAS\n" + toCSV((await getAll("monedas")).map(x => ({ ...x, denominaciones: JSON.stringify(x.denominaciones || []) })), ['id', 'codigo', 'nombre', 'tasa', 'principal', 'activa', 'orden', 'actualizada', 'denominaciones']) + "\n\n";
         csv += "## CONFIG\n" + toCSV(cfg, ['clave', 'valor']) + "\n\n";
-        csv += "## CIERRES\n" + toCSV(cie, ['id', 'fecha', 'hora', 'usuario', 'ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos', 'detalle', 'tieneDetalle', 'efectivoMonedas', 'transferencias']) + "\n\n";
+        csv += "## CIERRES\n" + toCSV(cie, ['id', 'fecha', 'hora', 'usuario', 'ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos', 'detalle', 'tieneDetalle', 'efectivoMonedas', 'transferencias', 'arqueos', 'arqueosDif']) + "\n\n";
         csv += "## CIERRES_DETALLE\n" + toCSV(cdet, ['id', 'cierreId', 'n', 'datos']) + "\n";
 
         const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csv], { type: "text/csv;charset=utf-8" });
@@ -1992,7 +2178,7 @@
         reader.onload = async (e) => {
             try {
                 const sections = e.target.result.split(/##\s+/).filter(s => s.trim() !== "");
-                let prods = [], movs = [], vents = [], movsDinero = [], monedas = [], cobrosImp = [], cfg = [], cierres = [], cdet = [];
+                let prods = [], movs = [], vents = [], movsDinero = [], monedas = [], cobrosImp = [], arqueosImp = [], cfg = [], cierres = [], cdet = [];
                 for (let sec of sections) {
                     const firstLineEnd = sec.indexOf('\n');
                     const tableName = sec.substring(0, firstLineEnd).trim();
@@ -2001,11 +2187,12 @@
                     else if (tableName.startsWith("MOVIMIENTOS_DINERO")) movsDinero = parseCSVData(csvContent, ['id', 'tipo', 'cantidad', 'concepto', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo', 'moneda']);
                     else if (tableName.startsWith("MOVIMIENTOS")) movs = parseCSVData(csvContent, ['id', 'productoId', 'productoNombre', 'unidad', 'precio', 'tipo', 'cantidad', 'valorAntes', 'valorDespues', 'observaciones', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo', 'concepto']);
                     else if (tableName.startsWith("VENTAS")) vents = parseCSVData(csvContent, ['id', 'ventaId', 'cliente', 'productoId', 'productoNombre', 'unidad', 'cantidadVendida', 'precio', 'importe', 'valorAntes', 'valorDespues', 'dineroRecibido', 'cambio', 'observaciones', 'fecha', 'hora', 'cambioSinFondos', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']);
+                    else if (tableName.startsWith("ARQUEOS")) arqueosImp = parseCSVData(csvContent, ['id', 'fecha', 'hora', 'usuario', 'conDiferencia', 'nota', 'monedas', 'resumen']).map(x => { x.conDiferencia = x.conDiferencia === "true"; try { x.monedas = JSON.parse(x.monedas || "[]"); } catch (e) { x.monedas = []; } return x; });
                     else if (tableName.startsWith("COBROS")) cobrosImp = parseCSVData(csvContent, ['id', 'ventaId', 'total', 'pagos', 'vueltos', 'sinFondos', 'repetida', 'fecha', 'hora', 'usuario', 'anulado', 'anuladoPor', 'anuladoFecha', 'anuladoHora', 'motivo']).map(x => { x.total = Number(x.total) || 0; x.repetida = x.repetida === "true"; ["pagos", "vueltos", "sinFondos"].forEach(k => { try { x[k] = JSON.parse(x[k] || "[]"); } catch (e) { x[k] = []; } }); return x; });
                     else if (tableName.startsWith("MONEDAS")) monedas = parseCSVData(csvContent, ['id', 'codigo', 'nombre', 'tasa', 'principal', 'activa', 'orden', 'actualizada', 'denominaciones']).map(x => { x.tasa = Number(x.tasa) || 0; x.orden = Number(x.orden) || 0; x.principal = x.principal === "true"; x.activa = x.activa === "true"; try { x.denominaciones = JSON.parse(x.denominaciones || "[]"); } catch (e) { x.denominaciones = []; } return x; });
                     else if (tableName.startsWith("CONFIG")) cfg = parseCSVData(csvContent, ['clave', 'valor']);
                     else if (tableName.startsWith("CIERRES_DETALLE")) cdet = parseCSVData(csvContent, ['id', 'cierreId', 'n', 'datos']).map(p => { p.n = Number(p.n) || 0; return p; });
-                    else if (tableName.startsWith("CIERRES")) cierres = parseCSVData(csvContent, ['id', 'fecha', 'hora', 'usuario', 'ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos', 'detalle', 'tieneDetalle', 'efectivoMonedas', 'transferencias']).map(c => { ['ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos'].forEach(k => c[k] = Number(c[k]) || 0); c.detalle = c.detalle || "[]"; c.efectivoMonedas = c.efectivoMonedas || "[]"; c.transferencias = c.transferencias || "[]"; c.tieneDetalle = c.tieneDetalle === "true"; return c; });
+                    else if (tableName.startsWith("CIERRES")) cierres = parseCSVData(csvContent, ['id', 'fecha', 'hora', 'usuario', 'ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos', 'detalle', 'tieneDetalle', 'efectivoMonedas', 'transferencias', 'arqueos', 'arqueosDif']).map(c => { ['ventas', 'importe', 'anuladas', 'entradas', 'salidas', 'efectivoInicial', 'efectivoFinal', 'sinFondos'].forEach(k => c[k] = Number(c[k]) || 0); c.detalle = c.detalle || "[]"; c.efectivoMonedas = c.efectivoMonedas || "[]"; c.transferencias = c.transferencias || "[]"; c.arqueos = Number(c.arqueos) || 0; c.arqueosDif = Number(c.arqueosDif) || 0; c.tieneDetalle = c.tieneDetalle === "true"; return c; });
                 }
                 showConfirmModal("Importar Backup", "Reemplazará TODA la base de datos. ¿Continuar?", async () => {
                     if (prods.length > 0) await saveAll("productos", prods);
@@ -2014,6 +2201,7 @@
                     await saveAll("movDinero", movsDinero);
                     if (monedas.length > 0) await saveAll("monedas", monedas);
                     if (cobrosImp.length > 0) await saveAll("cobros", cobrosImp);
+                    if (arqueosImp.length > 0) await saveAll("arqueos", arqueosImp);
                     if (cfg.length > 0) await saveAll("config", cfg);
                     if (cierres.length > 0) await saveAll("cierres", cierres);
                     if (cdet.length > 0) await saveAll("cierresDet", cdet);
@@ -2063,19 +2251,11 @@
         document.getElementById("btnAgregarCarrito").addEventListener("click", agregarAlCarrito);
         document.getElementById("btnCobrarVenta").addEventListener("click", () => procesarVenta());
         iniciarEventosCobro(); renderPagos();
+        iniciarEventosArqueo(); renderArqueo();
         document.getElementById("btnCancelarVenta").addEventListener("click", () => showConfirmModal("Vaciar venta", "¿Vaciar el carrito y cancelar la venta en curso?", vaciarVenta));
 
         // Caja
         document.getElementById("cajaMoneda").addEventListener("change", renderCaja);
-        document.getElementById("btnAgregarDenominacion").addEventListener("click", async () => {
-            const val = parseFloat(document.getElementById("nuevaDenominacion").value), cod = document.getElementById("cajaMoneda").value || "CUP";
-            if (!val || val <= 0) { avisar("Ingresa un valor válido"); return; }
-            const rows = await getAll("conteo");
-            if (!rows.some(r => r.id === `${cod}|${val}`)) rows.push({ id: `${cod}|${val}`, moneda: cod, denominacion: val, cantidad: 0 });
-            await saveAllRaw("conteo", rows);
-            document.getElementById("nuevaDenominacion").value = "";
-            await renderCaja();
-        });
         document.getElementById("btnLimpiarCaja").addEventListener("click", () => showConfirmModal("Reiniciar conteo", "¿Reiniciar a 0 las cantidades de esta moneda?", async () => {
             const cod = document.getElementById("cajaMoneda").value || "CUP", rows = await getAll("conteo");
             rows.forEach(r => { if (r.moneda === cod) r.cantidad = 0; }); await saveAllRaw("conteo", rows); await renderCaja();
@@ -2110,7 +2290,7 @@
         });
         document.getElementById("btnReiniciarSistema").onclick = () => showTextModal("⚠️ Eliminar todo", "Se borrarán TODOS los datos del negocio en todos sus dispositivos: productos, ventas, movimientos, caja, configuración y cierres. Antes se descargará una copia de seguridad. No se puede deshacer.", sesion.negocioNombre, async () => {
             await copiaAntes();
-            for (const c of ["productos", "movimientos", "ventas", "movDinero", "config", "cierres", "cierresDet", "monedas", "cobros"]) await saveAll(c, []);
+            for (const c of ["productos", "movimientos", "ventas", "movDinero", "config", "cierres", "cierresDet", "monedas", "cobros", "arqueos"]) await saveAll(c, []);
             await rawClear("conteo");
             carrito = []; renderCarrito(); await updateAllViews(); await renderCaja();
             avisar("Se eliminaron todos los datos del negocio.");
