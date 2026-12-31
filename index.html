@@ -103,6 +103,9 @@
     .campo{margin-bottom:0.8rem;}
     .print-head{margin-bottom:0.5rem;} .print-head div:first-child{font-size:1.3rem; font-weight:800;}
     .modal-body{white-space:pre-line;}
+    #cardConteo.modo-cierre{border:2px solid #d97706; background:#fffbeb;}
+    #cajaResumen .info-card[data-sel]{cursor:pointer;}
+    #cajaResumen .info-card.sel{outline:3px solid #0f4c81;}
     .ayuda-oculta{display:none !important;}
     .ayuda-btn{width:1.45rem; height:1.45rem; border-radius:50%; border:1.5px solid #0f4c81; background:#fff; color:#0f4c81; font-weight:800; font-size:0.8rem; line-height:1; padding:0; margin-left:0.5rem; cursor:pointer; vertical-align:middle; box-shadow:none; flex:0 0 auto;}
     #ayudaFlotante{position:fixed; z-index:10002; display:none; max-width:min(360px, calc(100vw - 24px)); background:#fff; border:1px solid #cbd5e1; border-radius:0.8rem; box-shadow:0 12px 30px rgba(15,23,42,0.25); padding:0.9rem 2.4rem 0.9rem 1rem; font-size:0.9rem; line-height:1.45; color:#334155; white-space:pre-line;}
@@ -259,10 +262,19 @@
             <div class="flex-row" id="cajaResumen"></div>
             <div class="grid-buttons" style="margin-top:1rem;"><button type="button" id="btnImprimirCajaMonedas" class="secondary">🖨️ Imprimir movimientos y totales por moneda</button></div>
         </div>
-        <div class="card">
-            <h2>Conteo de efectivo<br> (arqueo de caja)<button type="button" class="ayuda-btn" data-ayuda="ay3" aria-label="Ayuda">?</button></h2>
-            <p class="small-text ayuda-oculta" id="ay3">Cuenta los billetes y monedas de cada moneda. La lista de billetes la define el Jefe o el Dueño en Configuración. El conteo queda guardado en este dispositivo aunque recargues la página.</p>
-            <div style="max-width:260px;"><label>Moneda</label><select id="cajaMoneda"></select></div>
+        <div class="card" id="cardConteo">
+            <h2>Conteo de efectivo <button type="button" class="ayuda-btn" data-ayuda="ay3" aria-label="Ayuda">?</button></h2>
+            <p class="small-text ayuda-oculta" id="ay3">Cuenta los billetes de cada moneda. La lista de billetes la define el Jefe o el Dueño en Configuración, y el conteo queda guardado en este dispositivo aunque recargues la página.
+
+Tiene dos modos:
+💵 Cobrar: usas lo contado como dinero recibido en una venta, y esa moneda vuelve a 0.
+🧾 Cierre del turno: cuentas toda la caja y el sistema la compara con lo que debería haber. Si no hay diferencia puedes imprimir el documento del cierre. Si hay diferencia, escribes la explicación y el cierre se guarda marcado: lo ven el Jefe y el Dueño, que son quienes pueden imprimirlo. Este cierre no vacía el día; eso lo hace el cierre y apertura de jornada.</p>
+            <div class="grid-buttons" id="selectorModo" style="margin-top:0.6rem;">
+                <button type="button" data-modo="cobrar" class="primary">💵 Cobrar</button>
+                <button type="button" data-modo="cierre" class="secondary">🧾 Cierre del turno</button>
+            </div>
+            <p id="avisoModoCierre" style="display:none; margin-top:0.8rem; padding:0.7rem 1rem; background:#fef3c7; border:1px solid #fcd34d; border-radius:0.8rem; color:#92400e; font-weight:800;">🧾 Estás contando para el cierre del turno. Cuenta todas las monedas y pulsa "Cerrar turno con este conteo".</p>
+            <div style="max-width:260px; margin-top:0.8rem;"><label>Moneda</label><select id="cajaMoneda"></select></div>
             <table style="margin-top:1rem;">
                 <thead><tr><th>Denominación</th><th>Cantidad</th><th>Subtotal</th></tr></thead>
                 <tbody id="cajaConteoBody"></tbody>
@@ -271,18 +283,12 @@
                 <div class="total-label">Total contado</div>
                 <div class="total-value" id="cajaTotalContado">CUP 0.00</div>
             </div>
-            <p class="small-text" id="cajaDeberia" style="margin-top:0.6rem; font-weight:800;"></p>
+            <p class="small-text" id="cajaDeberia" style="margin-top:0.6rem; font-weight:800; display:none;"></p>
             <div class="grid-buttons" style="margin-top:1rem;">
                 <button id="btnUsarComoDineroRecibido" class="primary">➡️ Usar como dinero recibido en la venta</button>
+                <button id="btnCerrarTurno" class="success" style="display:none;">✅ Cerrar turno con este conteo</button>
                 <button id="btnLimpiarCaja" class="danger">🗑️ Reiniciar conteo</button>
             </div>
-        </div>
-
-        <div class="card" id="cardArqueo">
-            <h2>🧾 Cierre del vendedor <button type="button" class="ayuda-btn" data-ayuda="ay16" aria-label="Ayuda">?</button></h2>
-            <p class="small-text ayuda-oculta" id="ay16">Haz el arqueo de la caja al terminar tu turno: cuenta los billetes de cada moneda y el sistema los compara con lo que debería haber. Si no hay diferencia puedes imprimir el documento del cierre. Si hay diferencia, escribe la explicación: el cierre se guarda marcado y lo ven el Jefe y el Dueño, que son quienes pueden imprimirlo. Este cierre no vacía el día: eso lo hace el cierre y apertura de jornada. Lo que cuentas aquí es independiente del conteo de arriba.</p>
-            <div id="arqueoInicio"><div class="grid-buttons"><button type="button" id="btnIniciarArqueo" class="primary">🧾 Iniciar cierre del vendedor</button></div></div>
-            <div id="arqueoForm" style="display:none;"></div>
         </div>
     </div>
 
@@ -486,7 +492,7 @@
 </div>
 
 <div id="ayudaFlotante" role="dialog" aria-live="polite"><button type="button" id="ayudaCerrar" aria-label="Cerrar">✕</button><div id="ayudaTexto"></div></div>
-<div id="loginScreen" class="active"><div id="loginBox"></div><div style="position:fixed; bottom:8px; left:0; right:0; text-align:center; font-size:0.75rem; color:#94a3b8;">Versión 4.2</div></div>
+<div id="loginScreen" class="active"><div id="loginBox"></div><div style="position:fixed; bottom:8px; left:0; right:0; text-align:center; font-size:0.75rem; color:#94a3b8;">Versión 4.2.1</div></div>
 <div id="printArea"></div>
 
 <div id="modalConfirm" class="modal-overlay">
@@ -815,7 +821,7 @@
         await renderProductos(); await cargarSelectsProductos(); await renderListados(); await actualizarDashboard();
         await renderResumenProductos(); await renderOperacionesRecientesVenta(); await renderOperacionesRecientesMov();
         if (typeof actualizarAvisoCambio === "function") await actualizarAvisoCambio();
-        await renderCierres(); await cargarMonedasEnSelects(); await renderCaja(); await renderMonedas(); await renderArqueosLista(); await actualizarArqueoSistema();
+        await renderCierres(); await cargarMonedasEnSelects(); await renderCaja(); await renderMonedas(); await renderArqueosLista();
     }
 
     async function guardarProducto(prod) {
@@ -1646,22 +1652,38 @@
         if (cambio) await saveAllRaw("conteo", todas);
         return todas;
     }
+    const modoConteo = () => LS.get("ventas_modo_conteo", "cobrar");
     async function renderCaja() {
         const mons = await getMonedas(true), sel = document.getElementById("cajaMoneda");
         if (!sel) return;
-        const actual = sel.value || "CUP";
+        const actual = sel.value || "CUP", modo = modoConteo(), cierre = modo === "cierre";
         sel.innerHTML = mons.map(m => `<option value="${m.codigo}"${m.codigo === actual ? " selected" : ""}>${m.codigo}</option>`).join("");
         const cod = sel.value || "CUP", todas = await asegurarConteo(mons);
         const rows = todas.filter(r => r.moneda === cod).sort((a, b) => b.denominacion - a.denominacion);
         document.getElementById("cajaConteoBody").innerHTML = rows.map(r => `<tr><td>${fmtCod(r.denominacion, cod)}</td><td><input type="number" min="0" step="1" value="${r.cantidad}" style="width:100px" onchange="setCajaCantidad('${r.id}', this.value)"></td><td>${fmtCod(r.cantidad * r.denominacion, cod)}</td></tr>`).join("");
         const contado = c => round2(todas.filter(r => r.moneda === c).reduce((t, r) => t + r.cantidad * r.denominacion, 0));
         document.getElementById("cajaTotalContado").innerText = fmtCod(contado(cod), cod);
-        document.getElementById("btnUsarComoDineroRecibido").style.display = "";
+        // modo: lo que no corresponde se oculta
+        document.querySelectorAll("#selectorModo [data-modo]").forEach(b => { b.className = b.dataset.modo === modo ? "primary" : "secondary"; });
+        document.getElementById("cardConteo").classList.toggle("modo-cierre", cierre);
+        document.getElementById("avisoModoCierre").style.display = cierre ? "" : "none";
+        const ub = document.getElementById("btnUsarComoDineroRecibido"); ub.style.display = cierre ? "none" : ""; ub.innerText = `➡️ Usar ${fmtCod(contado(cod), cod)} como dinero recibido`;
+        document.getElementById("btnCerrarTurno").style.display = cierre ? "" : "none";
         const res = await resumenEfectivo(), estado = e => { const c = contado(e.codigo), dif = round2(c - e.final); return c === 0 && e.final !== 0 ? "Sin contar" : Math.abs(dif) < 0.005 ? "✅ Cuadra" : dif > 0 ? `Sobran ${fmtCod(dif, e.codigo)}` : `Faltan ${fmtCod(-dif, e.codigo)}`; };
-        const e0 = res.find(e => e.codigo === cod);
-        document.getElementById("cajaDeberia").innerText = e0 ? `Según el sistema debería haber ${fmtCod(e0.final, cod)} · ${estado(e0)}` : "";
-        document.getElementById("cajaResumen").innerHTML = res.map(e => `<div class="info-card"><div class="info-label">🧮 ${e.codigo}</div><span>${fmtCod(e.final, e.codigo)}</span><div class="small-text">Contado: ${fmtCod(contado(e.codigo), e.codigo)}<br><b>${estado(e)}</b></div></div>`).join("") + resumenTransferencias(await getAll("cobros")).map(t => `<div class="info-card"><div class="info-label">📲 Transferencias ${t.moneda}</div><span>${fmtCod(t.total, t.moneda)}</span><div class="small-text">${t.n} transferencia(s) · no entra a caja</div></div>`).join("");
+        const e0 = res.find(e => e.codigo === cod), deb = document.getElementById("cajaDeberia");
+        deb.style.display = cierre ? "" : "none"; deb.innerText = e0 ? `Según el sistema debería haber ${fmtCod(e0.final, cod)} · ${estado(e0)}` : "";
+        document.getElementById("cajaResumen").innerHTML = res.map(e => `<div class="info-card${e.codigo === cod ? " sel" : ""}" data-sel="${e.codigo}"><div class="info-label">🧮 ${e.codigo}</div><span>${fmtCod(e.final, e.codigo)}</span><div class="small-text">${cierre ? `Contado: ${fmtCod(contado(e.codigo), e.codigo)}<br><b>${estado(e)}</b>` : "Toca para contar esta moneda"}</div></div>`).join("") + resumenTransferencias(await getAll("cobros")).map(t => `<div class="info-card"><div class="info-label">📲 Transferencias ${t.moneda}</div><span>${fmtCod(t.total, t.moneda)}</span><div class="small-text">${t.n} transferencia(s) · no entra a caja</div></div>`).join("");
     }
+    async function cambiarModoConteo(modo) {
+        if (modo === modoConteo()) return;
+        if (modo === "cierre" && (await getAll("conteo")).some(r => r.cantidad > 0)) {
+            const desdeCero = await confirmar("Ya hay billetes contados en este dispositivo.\n\n¿Quieres empezar el conteo del cierre desde cero o continuar con el actual?", { titulo: "Cierre del turno", ok: "Desde cero", cancel: "Continuar con el actual" });
+            if (desdeCero) await saveAllRaw("conteo", (await getAll("conteo")).map(r => ({ ...r, cantidad: 0 })));
+        }
+        LS.set("ventas_modo_conteo", modo);
+        await renderCaja();
+    }
+    window.cambiarModoConteo = cambiarModoConteo;
     async function cargarMonedasEnSelects() {
         const sel = document.getElementById("movDineroMoneda"); if (!sel) return;
         const actual = sel.value || "CUP";
@@ -1988,36 +2010,7 @@
         imprimirConTitulo("Caja_por_monedas", `<h2>Caja por monedas</h2><p class="print-meta">Generado: ${fechaHoraTexto()}</p>` + htmlCajaPorMonedas(await datosCaja()));
     }
 
-    // --- CIERRE DEL VENDEDOR (arqueo de caja) ---
-    let arq = LS.get("ventas_arqueo", { activo: false, conteos: {}, nota: "" }), arqSistema = {};
-    const guardarBorradorArqueo = () => LS.set("ventas_arqueo", arq);
-    const contadoArq = m => round2(denomsDe(m).reduce((a, d) => a + d * (parseFloat(arq.conteos[`${m.codigo}|${d}`]) || 0), 0));
-    async function renderArqueo() {
-        const ini = document.getElementById("arqueoInicio"), form = document.getElementById("arqueoForm"); if (!form) return;
-        ini.style.display = arq.activo ? "none" : ""; form.style.display = arq.activo ? "" : "none";
-        if (!arq.activo) return;
-        const mons = await getMonedas(true);
-        arqSistema = Object.fromEntries((await resumenEfectivo()).map(e => [e.codigo, e.final]));
-        form.innerHTML = `<p class="small-text">Cuenta los billetes de cada moneda. El sistema compara con lo que debería haber.</p>` + mons.map(m => `<div style="margin-top:1rem;"><h3>🧾 ${m.codigo}</h3><table><thead><tr><th>Billete</th><th>Cantidad</th><th>Subtotal</th></tr></thead><tbody>${denomsDe(m).map(d => `<tr><td>${fmtCod(d, m.codigo)}</td><td><input type="number" min="0" step="1" style="width:100px" data-arq="${m.codigo}|${d}" value="${arq.conteos[`${m.codigo}|${d}`] || ""}"></td><td data-sub="${m.codigo}|${d}"></td></tr>`).join("")}</tbody></table><p class="small-text" data-res="${m.codigo}" style="font-weight:800; margin-top:0.5rem;"></p></div>`).join("")
-            + `<div id="arqueoNotaBox" style="display:none; margin-top:1rem;"><label>Explicación de la diferencia* (obligatoria)</label><textarea id="arqueoNota" rows="3" placeholder="Ej: faltan 100 CUP por un vuelto mal dado">${escapeHtml(arq.nota || "")}</textarea></div>`
-            + `<div class="grid-buttons" style="margin-top:1.2rem;"><button type="button" id="btnGuardarArqueo" class="success">✅ Guardar cierre</button><button type="button" id="btnCancelarArqueo" class="secondary">❌ Cancelar</button></div>`;
-        actualizarResultadosArqueo();
-    }
-    async function actualizarArqueoSistema() {
-        if (!arq.activo) return;
-        arqSistema = Object.fromEntries((await resumenEfectivo()).map(e => [e.codigo, e.final]));
-        actualizarResultadosArqueo();
-    }
-    function actualizarResultadosArqueo() {
-        let hayDif = false;
-        MON.forEach(m => {
-            denomsDe(m).forEach(d => { const el = document.querySelector(`[data-sub="${m.codigo}|${d}"]`); if (el) el.innerText = fmtCod(d * (parseFloat(arq.conteos[`${m.codigo}|${d}`]) || 0), m.codigo); });
-            const c = contadoArq(m), sis = round2(arqSistema[m.codigo] || 0), dif = round2(c - sis), el = document.querySelector(`[data-res="${m.codigo}"]`);
-            if (Math.abs(dif) >= 0.005) hayDif = true;
-            if (el) { el.innerText = `Según el sistema: ${fmtCod(sis, m.codigo)} · Contado: ${fmtCod(c, m.codigo)} · ${Math.abs(dif) < 0.005 ? "✅ Cuadra" : dif > 0 ? "⚠️ Sobran " + fmtCod(dif, m.codigo) : "⚠️ Faltan " + fmtCod(-dif, m.codigo)}`; el.style.color = Math.abs(dif) < 0.005 ? "#15803d" : "#b91c1c"; }
-        });
-        const box = document.getElementById("arqueoNotaBox"); if (box) box.style.display = hayDif ? "" : "none";
-    }
+    // --- CIERRE DEL TURNO (arqueo con el conteo de la caja) ---
     async function snapshotArqueo() {
         const d = await datosCaja(), ipv = await getIPVRows(), vs = activos(await getAll("ventas")), porUsuario = {};
         const ids = new Map(); vs.forEach(v => { const u = v.usuario || "—", x = porUsuario[u] || (porUsuario[u] = { ventas: 0, importe: 0 }); if (!ids.has(v.ventaId + "|" + u)) { ids.set(v.ventaId + "|" + u, 1); x.ventas++; } x.importe = round2(x.importe + v.importe); });
@@ -2025,18 +2018,27 @@
         if (txt.length > 150000) txt = JSON.stringify({ libros: d.libros.map(l => ({ ...l, rows: [] })), transferencias: [], totalesTransf: d.totalesTransf, ipv, ventas: 0, importe: 0, porUsuario });
         return txt;
     }
-    async function guardarArqueo() {
-        const mons = await getMonedas(true), res = await resumenEfectivo();
+    async function cerrarTurno() {
+        const mons = await getMonedas(true), res = await resumenEfectivo(), todas = await getAll("conteo");
         const monedas = mons.map(m => {
-            const billetes = denomsDe(m).map(d => ({ den: d, cant: parseFloat(arq.conteos[`${m.codigo}|${d}`]) || 0 })).filter(b => b.cant > 0), contado = round2(billetes.reduce((a, b) => a + b.den * b.cant, 0)), sistema = (res.find(e => e.codigo === m.codigo) || { final: 0 }).final;
+            const billetes = todas.filter(r => r.moneda === m.codigo && r.cantidad > 0).sort((x, y) => y.denominacion - x.denominacion).map(r => ({ den: r.denominacion, cant: r.cantidad }));
+            const contado = round2(billetes.reduce((a, b) => a + b.den * b.cant, 0)), sistema = (res.find(e => e.codigo === m.codigo) || { final: 0 }).final;
             return { codigo: m.codigo, tasa: m.tasa, sistema, contado, diferencia: round2(contado - sistema), billetes };
         });
-        const conDif = monedas.some(x => Math.abs(x.diferencia) >= 0.005), nota = (document.getElementById("arqueoNota") ? document.getElementById("arqueoNota").value : arq.nota || "").trim();
-        if (conDif && nota.length < 5) { avisar("Hay diferencia en la caja. Escribe la explicación (al menos 5 letras) para guardar el cierre."); return; }
+        const conDif = monedas.some(x => Math.abs(x.diferencia) >= 0.005);
+        const lineas = monedas.map(x => `• ${x.codigo}: sistema ${fmtCod(x.sistema, x.codigo)} · contado ${fmtCod(x.contado, x.codigo)} · ` + (Math.abs(x.diferencia) < 0.005 ? "✅ cuadra" : `⚠️ ${x.diferencia > 0 ? "sobran" : "faltan"} ${fmtCod(Math.abs(x.diferencia), x.codigo)}${x.contado === 0 && x.sistema > 0 ? " (no contaste esta moneda)" : ""}`)).join("\n");
+        let nota = "";
+        if (conDif) {
+            const t = await pedirTexto(`Resumen del cierre del turno:\n${lineas}\n\nHay diferencia. Escribe la explicación para guardar el cierre con diferencia.`, { titulo: "Cierre con diferencia", etiqueta: "Explicación (obligatoria, mínimo 5 letras)", ok: "Guardar cierre" });
+            if (t === null) return;
+            nota = t.trim();
+            if (nota.length < 5) { avisar("La explicación debe tener al menos 5 letras. No se guardó el cierre."); return; }
+        } else if (!(await confirmar(`Resumen del cierre del turno:\n${lineas}\n\nLa caja cuadra en todas las monedas. ¿Guardar el cierre?`, { titulo: "Cierre del turno", ok: "Guardar cierre" }))) return;
         const { fecha, hora } = fechaHoraActual(), id = idUnico();
-        await saveAll("arqueos", [...(await getAll("arqueos")), { id, fecha, hora, conDiferencia: conDif, nota: conDif ? nota : "", monedas, resumen: await snapshotArqueo(), ...quien() }]);
-        arq = { activo: false, conteos: {}, nota: "" }; guardarBorradorArqueo();
-        await renderArqueo(); await updateAllViews();
+        await saveAll("arqueos", [...(await getAll("arqueos")), { id, fecha, hora, conDiferencia: conDif, nota, monedas, resumen: await snapshotArqueo(), ...quien() }]);
+        await saveAllRaw("conteo", (await getAll("conteo")).map(r => ({ ...r, cantidad: 0 })));   // el conteo se usó: vuelve a cero
+        LS.set("ventas_modo_conteo", "cobrar");
+        await updateAllViews();
         if (conDif) avisar("Cierre guardado con diferencia. El Jefe y el Dueño lo verán marcado, con tu explicación.", "Cierre con diferencia");
         else if (await confirmar("Cierre guardado: la caja cuadra en todas las monedas.\n\n¿Quieres imprimir el documento del cierre?", { titulo: "Cierre sin diferencias", ok: "Imprimir", cancel: "Ahora no" })) imprimirArqueo(id);
     }
@@ -2069,18 +2071,10 @@
         const rows = (await getAll("arqueos")).sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora));
         el.innerHTML = rows.map(a => `<tr${a.conDiferencia ? ' style="background:#fef2f2;"' : ""}><td>${a.fecha}<br>${a.hora}</td><td>${escapeHtml(a.usuario || "")}</td><td>${resultadoArqueoTexto(a)}</td><td>${escapeHtml(a.nota || "")}</td><td><button type="button" class="small-btn secondary" title="Imprimir" onclick="imprimirArqueo('${a.id}')">🖨️</button></td></tr>`).join("") || '<tr><td colspan="5">Sin cierres del vendedor</td></tr>';
     }
-    function iniciarEventosArqueo() {
-        document.getElementById("btnIniciarArqueo").addEventListener("click", () => { arq = { activo: true, conteos: {}, nota: "" }; guardarBorradorArqueo(); renderArqueo(); });
-        const f = document.getElementById("arqueoForm");
-        f.addEventListener("input", e => {
-            if (e.target.dataset.arq) arq.conteos[e.target.dataset.arq] = e.target.value;
-            else if (e.target.id === "arqueoNota") arq.nota = e.target.value;
-            guardarBorradorArqueo(); actualizarResultadosArqueo();
-        });
-        f.addEventListener("click", e => {
-            if (e.target.id === "btnGuardarArqueo") guardarArqueo();
-            else if (e.target.id === "btnCancelarArqueo") showConfirmModal("Cancelar cierre", "¿Descartar el conteo del cierre del vendedor?", () => { arq = { activo: false, conteos: {}, nota: "" }; guardarBorradorArqueo(); renderArqueo(); });
-        });
+    function iniciarEventosConteo() {
+        document.getElementById("selectorModo").addEventListener("click", e => { const b = e.target.closest("[data-modo]"); if (b) cambiarModoConteo(b.dataset.modo); });
+        document.getElementById("cajaResumen").addEventListener("click", e => { const c = e.target.closest("[data-sel]"); if (!c) return; document.getElementById("cajaMoneda").value = c.dataset.sel; renderCaja(); });
+        document.getElementById("btnCerrarTurno").addEventListener("click", cerrarTurno);
         document.getElementById("btnImprimirCajaMonedas").addEventListener("click", imprimirCajaMonedas);
     }
 
@@ -2251,7 +2245,7 @@
         document.getElementById("btnAgregarCarrito").addEventListener("click", agregarAlCarrito);
         document.getElementById("btnCobrarVenta").addEventListener("click", () => procesarVenta());
         iniciarEventosCobro(); renderPagos();
-        iniciarEventosArqueo(); renderArqueo();
+        iniciarEventosConteo();
         document.getElementById("btnCancelarVenta").addEventListener("click", () => showConfirmModal("Vaciar venta", "¿Vaciar el carrito y cancelar la venta en curso?", vaciarVenta));
 
         // Caja
@@ -2264,6 +2258,8 @@
             const cod = document.getElementById("cajaMoneda").value || "CUP", total = round2((await getAll("conteo")).filter(r => r.moneda === cod).reduce((t, r) => t + r.cantidad * r.denominacion, 0));
             if (!(total > 0)) { avisar("El conteo de " + cod + " está en 0."); return; }
             usarComoPago(cod, total);
+            const filas = await getAll("conteo"); filas.forEach(r => { if (r.moneda === cod) r.cantidad = 0; });
+            await saveAllRaw("conteo", filas); await renderCaja();
             document.querySelector('.tab-btn[data-tab="venta"]').click();
         });
 
